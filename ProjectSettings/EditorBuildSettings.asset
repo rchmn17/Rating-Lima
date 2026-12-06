@@ -6,7 +6,16 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 8c9cfa26abfee488c85f1582747f6a02
+    path: Assets/_Rating5/Scenes/MainMenu.unity
+    guid: 352979dc8d4498b4baf90ed002483ffe
+  - enabled: 1
+    path: Assets/_Rating5/Scenes/Cutscene.unity
+    guid: 990158e8da946dd4686f5efef1a9a165
+  - enabled: 1
+    path: Assets/_Rating5/Scenes/Gameplay.unity
+    guid: 152e47d5ee7b9fe4ebea623db3c4b71d
+  - enabled: 1
+    path: Assets/_Rating5/Scenes/Credits.unity
+    guid: a63ad50ddfaff3c49b932d9848bc2caf
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 5597af66f0e105448ba96cd5a96a23f6
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - skin: {instanceID: 0}
+  - bgmGameplay: {instanceID: 0}
+  - ambientMotor: {instanceID: 0}
+  - looseClip: {fileID: 8300000, guid: 5a05346fac196bd4a940925e2b476546, type: 3}
+  - victoryClip: {instanceID: 0}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

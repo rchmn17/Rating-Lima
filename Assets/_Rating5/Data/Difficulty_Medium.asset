@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4f94c3a9b010f840b8b2cc363432100, type: 3}
+  m_Name: Difficulty_Medium
+  m_EditorClassIdentifier: Assembly-CSharp::Rating5.DifficultySettings
+  displayName: Sedang
+  description: Ada batas waktu (kontraksi ibu).
+  targetDistance: 3050
+  baseSpeed: 8
+  hasTimer: 1
+  timeLimit: 300
+  spawnGap: 13
+  singleCarChance: 0.75
+  startSafeDistance: 20
+  rampDuration: 270
+  maxSpeedBonus: 0.5
+  maxDensityBonus: 1.2
+  startChaseTime: 3
+  policeRecoverTime: 4
+  policeApproachSpeed: 6
+  invincibleTime: 1
+  slowFactor: 0.35
+  slowDuration: 1.2
+  hasWanted: 0
+  violationsPerStar: 1
+  obstacleBonus:
+  - 0
+  - 0.1
+  - 0.2
+  - 0.35
+  - 0.5
+  - 0.7
+  policeSpeedBonus:
+  - 0
+  - 0
+  - 0.1
+  - 0.2
+  - 0.3
+  - 0.4
+  recoverExtraPerStar: 0.5
+  wrongWayFromStar: 2
+  wrongWayChance: 0.2
+  lightLead: 22
+  boostBeforeLight: 14
+  lightRedY: 3
+  crossCarSpeed: 18
+  boostMultiplier: 1.7
+  boostDuration: 2
+  ambulanceDuration: 10
+  boostUnlockTime: 15
+  boostMinInterval: 18
+  boostMaxInterval: 32
+  ambulanceUnlockTime: 60
+  ambulanceMinInterval: 35
+  ambulanceMaxInterval: 55
+  rageSpawnInterval: 2.5
+  ragePerPickup: 0.1
+  rageDuration: 6
+  rageSpeedMultiplier: 1
+  bumilMax: 30
+  bumilHitPoints: 10
+  bumilSwervePoints: 2.5
+  bumilDecayPerSec: 0.5
+  bumilTimePenalty: 10
+  timeline:
+  - time: 60
+    type: 0
+  - time: 150
+    type: 0
+  - time: 210
+    type: 0
+  - time: 240
+    type: 0
