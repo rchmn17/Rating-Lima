@@ -81,7 +81,22 @@ namespace Rating5
     {
         public const float H = 720f;
         public static float W;
+        public static readonly Color ArmyGreen = new Color(0.13f, 0.25f, 0.11f, 1f);
         static GUIStyle label, button;
+        static AudioSource clickSrc;
+        static AudioClip clickClip;
+
+        public static void SetClick(AudioSource src, AudioClip clip)
+        {
+            clickSrc = src;
+            clickClip = clip;
+        }
+
+        public static void PlayClick()
+        {
+            if (clickSrc != null && clickClip != null)
+                clickSrc.PlayOneShot(clickClip, GameSession.sfxVolume);
+        }
 
         public static void Begin()
         {
@@ -136,23 +151,75 @@ namespace Rating5
             GUI.DrawTextureWithTexCoords(drawR, s.texture, uv, true);
         }
 
-        public static void Text(Rect r, string s, int size = 24, TextAnchor anchor = TextAnchor.MiddleLeft, Color? col = null, Font font = null)
+        public static void Text(Rect r, string s, int size = 24, TextAnchor anchor = TextAnchor.MiddleLeft, Color? col = null, Font font = null, bool shadow = true)
         {
             var prevFont = label.font;
             if (font != null) label.font = font;
             label.fontSize = size;
             label.alignment = anchor;
-            label.normal.textColor = new Color(0, 0, 0, 0.8f);
-            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, label);
+            if (shadow)
+            {
+                label.normal.textColor = new Color(0, 0, 0, 0.8f);
+                GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, label);
+            }
             label.normal.textColor = col ?? Color.white;
             GUI.Label(r, s, label);
             label.font = prevFont;
         }
 
+        public static bool SpriteButton(Rect r, Sprite btnSprite, string s, int size = 22, Color? textCol = null, Font font = null)
+        {
+            bool hover = r.Contains(Event.current.mousePosition);
+            if (btnSprite != null)
+            {
+                Sprite(r, btnSprite, hover ? new Color(1.08f, 1.08f, 1.08f, 1f) : Color.white);
+                Text(r, s, size, TextAnchor.MiddleCenter, textCol ?? ArmyGreen, font, false);
+                bool clicked = GUI.Button(r, GUIContent.none, GUIStyle.none);
+                if (clicked) PlayClick();
+                return clicked;
+            }
+            return Button(r, s, size);
+        }
+
+        public static float VolumeSlider(Rect barRect, Sprite barSprite, Sprite wheelSprite, float value)
+        {
+            value = Mathf.Clamp01(value);
+            if (barSprite != null)
+            {
+                Sprite(barRect, barSprite);
+                float pad = barRect.height * 0.22f;
+                Fill(new Rect(barRect.x + pad, barRect.y + pad, (barRect.width - pad * 2f) * value, barRect.height - pad * 2f), ArmyGreen);
+            }
+            else
+            {
+                Fill(barRect, new Color(0.2f, 0.2f, 0.2f, 0.9f));
+                Fill(new Rect(barRect.x, barRect.y, barRect.width * value, barRect.height), ArmyGreen);
+            }
+
+            float wh = barRect.height * 1.45f;
+            float wx = barRect.x + value * barRect.width - wh * 0.5f;
+            float wy = barRect.y + (barRect.height - wh) * 0.5f;
+            Rect wheelRect = new Rect(wx, wy, wh, wh);
+            if (wheelSprite != null) Sprite(wheelRect, wheelSprite);
+            else Fill(wheelRect, Color.white);
+
+            Rect hit = new Rect(barRect.x - wh * 0.5f, barRect.y - wh * 0.3f, barRect.width + wh, barRect.height + wh * 0.6f);
+            var ev = Event.current;
+            if ((ev.type == EventType.MouseDown || ev.type == EventType.MouseDrag) && ev.button == 0 && hit.Contains(ev.mousePosition))
+            {
+                if (ev.type == EventType.MouseDown) PlayClick();
+                value = Mathf.Clamp01((ev.mousePosition.x - barRect.x) / barRect.width);
+                ev.Use();
+            }
+            return value;
+        }
+
         public static bool Button(Rect r, string s, int size = 26)
         {
             button.fontSize = size;
-            return GUI.Button(r, s, button);
+            bool clicked = GUI.Button(r, s, button);
+            if (clicked) PlayClick();
+            return clicked;
         }
 
         public static string Stars(int n, int max)
