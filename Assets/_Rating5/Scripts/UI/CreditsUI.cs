@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
@@ -6,10 +6,28 @@ namespace Rating5
 {
     public class CreditsUI : MonoBehaviour
     {
-        [TextArea(5, 20)]
+        public Font uiFont;
+
+        [TextArea(8, 30)]
         public string creditsText =
-            "RATING 5\n\nTema: Lose to Win\n\n\nGame Design\n[Nama Anda]\n\nProgramming\n[Nama Anda]\n\nArt\n[Nama Anda]\n\nMusic & SFX\n[Nama Anda]\n\n\nTerima kasih sudah bermain!\n\n(Bayi itu diberi nama seperti nama Abang ojol.)";
+            "RATING 5\nTema: Lose to Win\n\n\n" +
+            "DEVELOPER\nTeam DPS'C\n\n" +
+            "Game Designer\nZahwan Ardy Septian Ridwan\n\n" +
+            "Game Artist\nMuh. Faturachman\n\n" +
+            "Game Program\nMuh. Faturachman\n\n\n" +
+            "MUSIC & SOUND\nPixabay & Freesound\n\n\n" +
+            "SPECIAL THANKS\nTUHAN YME\ngamitechgamejam\nKawan-kawan yang turut memberi saran & masukan\n\n\n" +
+            "Terima kasih sudah bermain!";
+
         float t;
+
+        void Start()
+        {
+#if UNITY_EDITOR
+            if (uiFont == null)
+                uiFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/art/ui/font/Early GameBoy.ttf");
+#endif
+        }
 
         void Update()
         {
@@ -18,17 +36,16 @@ namespace Rating5
             var ms = Mouse.current;
             bool exit = (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)) ||
                         (ms != null && ms.leftButton.wasPressedThisFrame);
-            if (exit || t > 40f) SceneManager.LoadScene(SceneNames.MainMenu);
+            if (exit || t > 35f) SceneManager.LoadScene(SceneNames.MainMenu);
         }
 
         void OnGUI()
         {
             Ui.Begin();
             Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), Color.black);
-            float cx = Ui.W / 2f;
-            Ui.Text(new Rect(cx - 400, Ui.H - t * 50f, 800, 1200), creditsText, 32, TextAnchor.UpperCenter);
-            Ui.Text(new Rect(cx - 480, Ui.H - 40, 960, 30), "Klik / Space / Esc: kembali ke menu", 16, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.5f));
+            float cx = Ui.W * 0.5f;
+            Ui.Text(new Rect(cx - 460f, Ui.H - t * 55f, 920f, 1600f), creditsText, 22, TextAnchor.UpperCenter, Color.white, uiFont);
+            Ui.Text(new Rect(cx - 480f, Ui.H - 36f, 960f, 28f), "KLIK / SPACE / ESC: KEMBALI KE MENU", 13, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.5f), uiFont);
         }
     }
 }
-
