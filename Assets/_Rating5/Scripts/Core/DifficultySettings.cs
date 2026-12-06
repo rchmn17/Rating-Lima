@@ -31,7 +31,7 @@ namespace Rating5
 
         [Header("Level")]
         [Tooltip("Panjang lintasan sampai rumah sakit (unit). Target ~5 menit.")]
-        public float targetDistance = 3050f;
+        public float targetDistance = 3350f;
         public float baseSpeed = 8f;
 
         [Header("Timer (kontraksi)")]
@@ -49,8 +49,8 @@ namespace Rating5
         [Header("Makin lama makin ngebut")]
         [Tooltip("Detik sampai bonus mencapai maksimum")]
         public float rampDuration = 270f;
-        [Tooltip("Tambahan kecepatan maksimum (0.5 = +50%)")]
-        public float maxSpeedBonus = 0.5f;
+        [Tooltip("Tambahan kecepatan maksimum (0.8 = +80%)")]
+        public float maxSpeedBonus = 0.8f;
         [Tooltip("Tambahan kepadatan mobil maksimum (1.2 = +120%)")]
         public float maxDensityBonus = 1.2f;
 

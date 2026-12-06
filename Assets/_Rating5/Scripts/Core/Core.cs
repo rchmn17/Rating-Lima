@@ -19,6 +19,9 @@ namespace Rating5
         public static Difficulty difficulty = Difficulty.Medium;
         public static CutsceneType cutscene = CutsceneType.Intro;
         public static bool skipCutscene = false;
+        public static bool logoShown = false;
+        public static float musicVolume = 1f;
+        public static float sfxVolume = 1f;
 
         // Hasil run terakhir (dipakai cutscene ending)
         public static int violations;

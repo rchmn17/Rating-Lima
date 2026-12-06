@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Rating5.DifficultySettings
   displayName: Mudah
   description: Tanpa waktu. Polisi tetap mengejar.
-  targetDistance: 3050
+  targetDistance: 3350
   baseSpeed: 8
   hasTimer: 0
   timeLimit: 300
@@ -22,7 +22,7 @@ MonoBehaviour:
   singleCarChance: 0.75
   startSafeDistance: 20
   rampDuration: 270
-  maxSpeedBonus: 0.5
+  maxSpeedBonus: 0.8
   maxDensityBonus: 1.2
   startChaseTime: 3
   policeRecoverTime: 3

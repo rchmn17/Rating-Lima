@@ -21,6 +21,8 @@ namespace Rating5
         public AudioClip policeClip;
         public AudioClip contractionClip;
         public AudioClip bumilFullClip;
+        public AudioClip collectClip;
+        public AudioClip clickClip;
         public AudioClip[] hornClips;
 
         // ---------- konstanta dunia ----------
@@ -37,7 +39,7 @@ namespace Rating5
         static readonly Color ColYellowDim = new Color(0.35f, 0.3f, 0.05f);
         static readonly Color ColRed = new Color(0.95f, 0.15f, 0.15f);
 
-        enum State { Playing, Paused, Over, Complete }
+        enum State { Playing, Arriving, Paused, Over, Complete }
         enum PoliceState { Far, Near }
         enum Kind { Car, Boost, Bubble, Rage, Light, CrossCar }
 
@@ -77,7 +79,7 @@ namespace Rating5
         readonly List<Ent> ents = new List<Ent>();
 
         // dunia
-        SpriteRenderer playerSr, shieldSr, policeSr, ambSr, tileA, tileB;
+        SpriteRenderer playerSr, shieldSr, policeSr, ambSr, tileA, tileB, endTileSr;
         readonly List<Transform> dashes = new List<Transform>();
         readonly List<Transform> lamps = new List<Transform>();
         readonly List<Particle> parts = new List<Particle>();
@@ -155,8 +157,8 @@ namespace Rating5
             {
                 Vector2 rb = skin.roadTile.bounds.size;
                 groundH = GroundW * (rb.y / rb.x);
-                tileA = Box.Make("RoadA", Color.white, new Vector2(GroundW, groundH), Vector3.zero, -2, skin.roadTile);
-                tileB = Box.Make("RoadB", Color.white, new Vector2(GroundW, groundH), Vector3.zero, -2, skin.roadTile);
+                tileA = Box.Make("RoadA", Color.white, new Vector2(GroundW, groundH), Vector3.zero, 0, skin.roadTile);
+                tileB = Box.Make("RoadB", Color.white, new Vector2(GroundW, groundH), Vector3.zero, 0, skin.roadTile);
                 // tirai gelap di kiri & kanan map agar objek di luar map (misal mobil perempatan) tidak terlihat
                 Box.Make("MaskL", ColBg, new Vector2(30f, 30f), new Vector3(-(GroundW * 0.5f + 15f), 0f, 0f), 10);
                 Box.Make("MaskR", ColBg, new Vector2(30f, 30f), new Vector3(GroundW * 0.5f + 15f, 0f, 0f), 10);
@@ -177,11 +179,11 @@ namespace Rating5
                 }
             }
 
-            playerSr = Box.Make("Player", new Color(0.2f, 0.85f, 0.3f), new Vector2(0.75f, 1.5f), new Vector3(LaneX[lane], PlayerY, 0), 1, skin.player);
+            playerSr = Box.Make("Player", new Color(0.2f, 0.85f, 0.3f), new Vector2(0.75f, 1.5f), new Vector3(LaneX[lane], PlayerY, 0), 2, skin.player);
             shieldSr = Box.Make("Shield", new Color(0.3f, 0.9f, 1f, 0.7f), new Vector2(1.9f, 1.9f), new Vector3(LaneX[lane], PlayerY, 0), 2, skin.shield);
             shieldSr.gameObject.SetActive(false);
-            policeSr = Box.Make("Police", new Color(0.15f, 0.3f, 1f), new Vector2(1.1f, 2.0f), new Vector3(LaneX[lane], -8.5f, 0), 1, skin.police);
-            ambSr = Box.Make("Ambulance", Color.white, new Vector2(1.1f, 2.1f), new Vector3(LaneX[lane], PlayerY + 2.5f, 0), 1, skin.ambulance);
+            policeSr = Box.Make("Police", new Color(0.15f, 0.3f, 1f), new Vector2(1.1f, 2.0f), new Vector3(LaneX[lane], -8.5f, 0), 2, skin.police);
+            ambSr = Box.Make("Ambulance", Color.white, new Vector2(1.1f, 2.1f), new Vector3(LaneX[lane], PlayerY + 2.5f, 0), 2, skin.ambulance);
             ambSr.gameObject.SetActive(false);
 
             if (skin.streetLamps != null && skin.streetLamps.Length > 0)
@@ -192,7 +194,7 @@ namespace Rating5
                     for (int i = 0; i < LampPerSide; i++)
                     {
                         var spr = skin.streetLamps[i % skin.streetLamps.Length];
-                        var sr = Box.Make("StreetLamp", Color.white, new Vector2(3.0f, 1.0f), new Vector3(x, 0, 0), 2, spr);
+                        var sr = Box.Make("StreetLamp", Color.white, new Vector2(3.0f, 1.0f), new Vector3(x, 0, 0), 3, spr);
                         if (side == 1) sr.flipX = true;
                         lamps.Add(sr.transform);
                     }
@@ -211,11 +213,11 @@ namespace Rating5
                 if (state == State.Playing) { state = State.Paused; Time.timeScale = 0f; SetAudioPaused(true); }
                 else if (state == State.Paused) Resume();
             }
-            if (state != State.Playing) return;
+            if (state != State.Playing && state != State.Arriving) return;
 
             float dt = Time.deltaTime;
 
-            if (kb != null)
+            if (state == State.Playing && kb != null)
             {
                 if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame) lane = Mathf.Max(0, lane - 1);
                 if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame) lane = Mathf.Min(3, lane + 1);
@@ -228,7 +230,8 @@ namespace Rating5
             ambTimer = Mathf.Max(0, ambTimer - dt);
             rageTimer = Mathf.Max(0, rageTimer - dt);
             bumilFlash = Mathf.Max(0, bumilFlash - dt);
-            bumilTolerance = Mathf.Max(0f, bumilTolerance - cfg.bumilDecayPerSec * dt);
+            if (state == State.Playing)
+                bumilTolerance = Mathf.Max(0f, bumilTolerance - cfg.bumilDecayPerSec * dt);
 
             float slowMul = 1f;
             if (slowT > 0f) slowMul = Mathf.Lerp(cfg.slowFactor, 1f, 1f - slowT / cfg.slowDuration);
@@ -237,31 +240,61 @@ namespace Rating5
             elapsed += dt;
             float speed = cfg.baseSpeed * SpeedRamp() * slowMul * boostMul * rageMul;
 
-            distance += speed * dt;
-            if (cfg.hasTimer)
+            if (state == State.Playing)
             {
-                timeLeft -= dt;
-                if (timeLeft <= 0f) { timeLeft = 0f; EndGame("Waktu habis! Ibu terpaksa melahirkan di pinggir jalan..."); return; }
-                if (contractionSrc != null)
+                distance = Mathf.Min(cfg.targetDistance, distance + speed * dt);
+                if (cfg.hasTimer)
                 {
-                    if (timeLeft <= 20f && !contractionSrc.isPlaying) contractionSrc.Play();
-                    else if (timeLeft > 20f && contractionSrc.isPlaying) contractionSrc.Stop();
+                    timeLeft -= dt;
+                    if (timeLeft <= 0f) { timeLeft = 0f; EndGame("Waktu habis! Ibu melahirkan di jalan..."); return; }
+                    if (contractionSrc != null)
+                    {
+                        if (timeLeft <= 20f && !contractionSrc.isPlaying) contractionSrc.Play();
+                        else if (timeLeft > 20f && contractionSrc.isPlaying) contractionSrc.Stop();
+                    }
                 }
             }
 
             hornCooldown = Mathf.Max(0f, hornCooldown - dt);
             ScrollRoad();
-            SpawnLogic(speed, dt);
+            if (state == State.Playing) SpawnLogic(speed, dt);
             UpdateEntities(speed, dt);
-            if (state != State.Playing) return;
-            RunTimeline(); // setelah UpdateEntities agar peta perempatan sejajar fase ground
+            if (state != State.Playing && state != State.Arriving) return;
+            if (state == State.Playing) RunTimeline(); // setelah UpdateEntities agar peta perempatan sejajar fase ground
             UpdatePlayerVisual(dt);
             SpawnExhaustParticles(speed, dt);
             UpdateParticles(dt);
             UpdateChats(dt);
             UpdatePolice(dt);
 
-            if (distance >= cfg.targetDistance) Complete();
+            if (state == State.Playing && distance >= cfg.targetDistance)
+            {
+                if (skin.endMap != null && tileA != null)
+                {
+                    state = State.Arriving;
+                    float yA = -Mod(distance, groundH);
+                    int n = Mathf.CeilToInt((TopY + groundH * 0.5f - yA) / groundH);
+                    float ey = yA + n * groundH;
+                    endTileSr = Box.Make("EndMap", Color.white, new Vector2(GroundW, groundH), new Vector3(0f, ey, -0.02f), 0, skin.endMap);
+                }
+                else
+                {
+                    Complete();
+                }
+            }
+            else if (state == State.Arriving && endTileSr != null)
+            {
+                var ep = endTileSr.transform.position;
+                ep.y -= speed * dt;
+                if (ep.y <= 0f)
+                {
+                    ep.y = 0f;
+                    endTileSr.transform.position = ep;
+                    Complete();
+                    return;
+                }
+                endTileSr.transform.position = ep;
+            }
         }
 
         // ------------------------------------------------------
@@ -379,15 +412,16 @@ namespace Rating5
 
             float singleChance = Mathf.Lerp(cfg.singleCarChance, Mathf.Min(cfg.singleCarChance, 0.35f), Ramp01());
             int blocked = Random.value < singleChance ? 1 : 2;
-            if (ObstacleBonus() >= 0.35f && Random.value < 0.25f) blocked = 3;
 
             for (int i = 0; i < blocked; i++)
             {
-                bool wrong = cfg.hasWanted && stars >= cfg.wrongWayFromStar && Random.value < cfg.wrongWayChance;
+                int laneIdx = lanes[i];
+                bool oncoming = laneIdx >= 2; // 2 jalur kanan adalah lawan arus
                 Sprite spr = (skin.cars != null && skin.cars.Length > 0) ? skin.cars[Random.Range(0, skin.cars.Length)] : null;
-                Color col = wrong ? new Color(1f, 0.55f, 0.1f) : Color.HSVToRGB(Random.Range(0f, 0.08f), 0.8f, Random.Range(0.6f, 0.95f));
-                float own = wrong ? -4f : Random.Range(0f, 2f);
-                NewEnt(Kind.Car, LaneX[lanes[i]], TopY, new Vector2(1.1f, 2.1f), col, spr, 1, own);
+                Color col = oncoming ? new Color(1f, 0.55f, 0.1f) : Color.HSVToRGB(Random.Range(0f, 0.08f), 0.8f, Random.Range(0.6f, 0.95f));
+                float own = (oncoming ? -0.7f : 1f) * Random.Range(2.5f, 4.5f) * SpeedRamp();
+                var car = NewEnt(Kind.Car, LaneX[laneIdx], TopY, new Vector2(1.1f, 2.1f), col, spr, 2, own);
+                if (oncoming) car.t.rotation = Quaternion.Euler(0f, 0f, 180f);
             }
             if (hornCooldown <= 0f && Random.value < 0.35f)
             {
@@ -459,11 +493,11 @@ namespace Rating5
             if (art)
             {
                 e.sr.enabled = false;
-                AddAtt(e, Box.Make("Intersection", Color.white, new Vector2(GroundW, groundH), new Vector3(0, ly + TileOffY, 0), -1, skin.intersectionMap), 0f, TileOffY);
+                AddAtt(e, Box.Make("Intersection", Color.white, new Vector2(GroundW, groundH), new Vector3(0, ly + TileOffY, -0.01f), 0, skin.intersectionMap), 0f, TileOffY);
                 if (skin.trafficLightOverlay != null)
                 {
                     Vector2 o = Canvas(64f, 109.5f);
-                    AddAtt(e, Box.Make("TrafficLight", Color.white, new Vector2(32f * Px, 57f * Px), new Vector3(o.x, ly + o.y, 0), 2, skin.trafficLightOverlay), o.x, o.y);
+                    AddAtt(e, Box.Make("TrafficLight", Color.white, new Vector2(32f * Px, 57f * Px), new Vector3(o.x, ly + o.y, 0), 3, skin.trafficLightOverlay), o.x, o.y);
 
                     // kotak warna di atas 3 lampu (lengan: x 75.5, tiang: x 53) sebagai indikator hijau/kuning/merah
                     e.lampSrs = new SpriteRenderer[6];
@@ -482,7 +516,7 @@ namespace Rating5
             }
             else
             {
-                e.extra = Box.Make("Lamp", ColGreen, new Vector2(0.9f, 0.9f), new Vector3(-RoadW / 2f - 0.6f, ly, 0), 2, skin.trafficLamp);
+                e.extra = Box.Make("Lamp", ColGreen, new Vector2(0.9f, 0.9f), new Vector3(-RoadW / 2f - 0.6f, ly, 0), 3, skin.trafficLamp);
             }
 
             // boost PASTI ada sebelum lampu
@@ -503,7 +537,7 @@ namespace Rating5
                 {
                     Sprite spr = (skin.cars != null && skin.cars.Length > 0) ? skin.cars[Random.Range(0, skin.cars.Length)] : skin.crossCar;
                     Color col = Color.HSVToRGB(Random.value, 0.6f, Random.Range(0.5f, 0.9f));
-                    var c = NewEnt(Kind.CrossCar, east ? -x : x, y + laneOff[l], new Vector2(1.1f, 2.1f), col, spr, 1);
+                    var c = NewEnt(Kind.CrossCar, east ? -x : x, y + laneOff[l], new Vector2(1.1f, 2.1f), col, spr, 2);
                     c.half = new Vector2(2.1f, 1.1f) * 0.45f;
                     c.vx = east ? spd : -spd;
                     c.t.rotation = Quaternion.Euler(0f, 0f, east ? -90f : 90f);
@@ -515,6 +549,45 @@ namespace Rating5
         // ------------------------------------------------------
         void UpdateEntities(float speed, float dt)
         {
+            // mobil tidak bisa mendahului/menumpuk sesama mobil di lajur yang sama
+            const float MinCarGap = 2.5f;
+            for (int i = 0; i < ents.Count; i++)
+            {
+                var a = ents[i];
+                if (a.kind != Kind.Car || a.ghost) continue;
+                Vector3 pa = a.t.position;
+                for (int j = 0; j < ents.Count; j++)
+                {
+                    if (i == j) continue;
+                    var b = ents[j];
+                    if (b.kind != Kind.Car || b.ghost) continue;
+                    if (Mathf.Abs(pa.x - b.t.position.x) > 0.8f) continue;
+
+                    if (pa.x < 0f)
+                    {
+                        // jalur kiri (maju ke atas): mobil di belakang (y lebih kecil) samakan kecepatan dengan yang di depan
+                        float dy = b.t.position.y - pa.y;
+                        if (dy > 0f && dy <= MinCarGap)
+                        {
+                            a.ownSpeed = Mathf.Min(a.ownSpeed, b.ownSpeed);
+                            pa.y = b.t.position.y - MinCarGap;
+                            a.t.position = pa;
+                        }
+                    }
+                    else
+                    {
+                        // jalur kanan (lawan arus ke bawah): mobil di belakang (y lebih besar) samakan kecepatan dengan yang di depan
+                        float dy = pa.y - b.t.position.y;
+                        if (dy > 0f && dy <= MinCarGap)
+                        {
+                            a.ownSpeed = Mathf.Max(a.ownSpeed, b.ownSpeed);
+                            pa.y = b.t.position.y + MinCarGap;
+                            a.t.position = pa;
+                        }
+                    }
+                }
+            }
+
             Vector2 ph = new Vector2(0.6f, 1.3f) * 0.45f;
             for (int i = ents.Count - 1; i >= 0; i--)
             {
@@ -549,7 +622,10 @@ namespace Rating5
                     if (e.atts != null)
                     {
                         for (int a = 0; a < e.atts.Count; a++)
-                            e.atts[a].sr.transform.position = new Vector3(e.atts[a].ox, p.y + e.atts[a].oy, 0f);
+                        {
+                            float z = e.atts[a].sr.transform.position.z;
+                            e.atts[a].sr.transform.position = new Vector3(e.atts[a].ox, p.y + e.atts[a].oy, z);
+                        }
                         if (e.lampSrs != null)
                             for (int k = 0; k < e.lampSrs.Length; k++)
                             {
@@ -588,6 +664,7 @@ namespace Rating5
                         {
                             rage = Mathf.Min(1f, rage + cfg.ragePerPickup);
                             if (rage >= 0.999f) rage = 1f;
+                            PlaySfx(collectClip);
                             Destroy(e.t.gameObject);
                             ents.RemoveAt(i);
                             continue;
@@ -600,7 +677,7 @@ namespace Rating5
                             MakeGhost(e, p.x >= playerX ? 1 : -1);
                             rageTimer = 0f;
                             iframe = 0.6f;
-                            if (sfxSrc != null && crashClip != null) sfxSrc.PlayOneShot(crashClip, 0.7f);
+                            PlaySfx(crashClip, 0.7f);
                         }
                         else if (e.kind == Kind.CrossCar)
                         {
@@ -650,20 +727,20 @@ namespace Rating5
             police = PoliceState.Far;
             recoverT = 0f;
             slowT = 0f;
-            if (sfxSrc != null && boostClip != null) sfxSrc.PlayOneShot(boostClip);
+            PlaySfx(boostClip);
         }
 
         void ActivateRage()
         {
             rage = 0f;
             rageTimer = cfg.rageDuration;
-            if (sfxSrc != null && boostClip != null) sfxSrc.PlayOneShot(boostClip);
+            PlaySfx(boostClip);
         }
 
-        void CrashHeadOn(string reason = "Menabrak mobil langsung! Motor hancur sebelum sampai rumah sakit...")
+        void CrashHeadOn(string reason = "Si ojol tertabrak! Motor hancur sebelum sampai rumah sakit...")
         {
             collisions++;
-            if (sfxSrc != null && crashClip != null) sfxSrc.PlayOneShot(crashClip);
+            PlaySfx(crashClip);
             policeSr.transform.position = new Vector3(playerX, PlayerY - 1.6f, 0);
             EndGame(reason);
         }
@@ -678,16 +755,16 @@ namespace Rating5
                 if (cfg.hasTimer)
                 {
                     timeLeft = Mathf.Max(0f, timeLeft - cfg.bumilTimePenalty);
-                    if (timeLeft <= 0f) EndGame("Waktu habis! Ibu terpaksa melahirkan di pinggir jalan...");
+                    if (timeLeft <= 0f) EndGame("Waktu habis! Ibu melahirkan di jalan...");
                 }
-                if (sfxSrc != null && bumilFullClip != null) sfxSrc.PlayOneShot(bumilFullClip);
+                PlaySfx(bumilFullClip);
             }
         }
 
         void OnHit(Ent hitEnt = null)
         {
             collisions++;
-            if (sfxSrc != null && crashClip != null) sfxSrc.PlayOneShot(crashClip);
+            PlaySfx(crashClip);
             PlayRandomHorn();
             if (hitEnt != null) SpawnChat(hitEnt.t, true);
             AddBumilTolerance(cfg.bumilHitPoints);
@@ -697,7 +774,7 @@ namespace Rating5
             if (police == PoliceState.Near)
             {
                 policeSr.transform.position = new Vector3(playerX, PlayerY - 1.2f, 0);
-                EndGame("Tertangkap polisi sebelum sampai rumah sakit!");
+                EndGame("Si ojol tertabrak dan tertangkap polisi!");
             }
             else
             {
@@ -783,7 +860,7 @@ namespace Rating5
         void SpawnPart(Sprite spr, Vector3 pos, float size, float vx, float vy, float life, Color col)
         {
             if (spr == null) return;
-            var sr = Box.Make("Particle", col, new Vector2(size, size), pos, 0, spr);
+            var sr = Box.Make("Particle", col, new Vector2(size, size), pos, 1, spr);
             sr.color = col;
             parts.Add(new Particle { sr = sr, t = sr.transform, vx = vx, vy = vy, age = 0f, life = life, startScale = sr.transform.localScale.x });
         }
@@ -826,7 +903,7 @@ namespace Rating5
             if (spr == null) return;
 
             Vector3 off = new Vector3(-0.95f, 0.6f, 0f);
-            var sr = Box.Make("Chat", Color.white, new Vector2(1.5f, 0.95f), car.position + off, 4, spr);
+            var sr = Box.Make("Chat", Color.white, new Vector2(1.5f, 0.95f), car.position + off, 2, spr);
             chats.Add(new ChatBubble { sr = sr, target = car, offset = off, age = 0f });
         }
 
@@ -900,6 +977,8 @@ namespace Rating5
                 skin.intersectionMap = FindSlice("Assets/art/map/map_traffic light.png", "map_traffic light_0");
             if (skin.trafficLightOverlay == null)
                 skin.trafficLightOverlay = FindSlice("Assets/art/map/traffic_light.png", "traffic_light_0");
+            if (skin.endMap == null)
+                skin.endMap = FindSlice("Assets/art/map/map_end.png", "map_end_0");
 
             const string veh = "Assets/art/character/vehicle.png";
             if (skin.player == null)
@@ -963,6 +1042,12 @@ namespace Rating5
             if (skin.uiFont == null)
                 skin.uiFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/art/ui/font/Early GameBoy.ttf");
 
+            const string win = "Assets/art/ui/window.png";
+            if (skin.uiWindow == null) skin.uiWindow = FindSlice(win, "window");
+            if (skin.uiButton == null) skin.uiButton = FindSlice(win, "button");
+            if (skin.uiBar == null) skin.uiBar = FindSlice(win, "bar");
+            if (skin.uiWheel == null) skin.uiWheel = FindSlice(win, "wheel");
+
             const string ch = "Assets/art/ui/chat.png";
             if (skin.chatHit == null || skin.chatHit.Length == 0)
                 skin.chatHit = LoadSlicesPrefix(ch, "chat_");
@@ -1003,6 +1088,8 @@ namespace Rating5
             if (crashClip == null) crashClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/audio/nabrak.mp3");
             if (policeClip == null) policeClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/audio/police.wav");
             if (contractionClip == null) contractionClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/audio/kontraksi.wav");
+            if (collectClip == null) collectClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/audio/collect_EDITED.wav");
+            if (clickClip == null) clickClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/audio/click_EDITED.wav");
             if (hornClips == null || hornClips.Length == 0)
                 hornClips = new[]
                 {
@@ -1012,11 +1099,17 @@ namespace Rating5
                 };
 #endif
             sfxSrc = gameObject.AddComponent<AudioSource>();
-            bgmSrc = MakeLoopSource(bgmGameplay, 0.55f, true);
-            motorSrc = MakeLoopSource(ambientMotor, 0.45f, true);
-            ambSrc = MakeLoopSource(ambulanceClip, 0.6f, false);
-            policeSrc = MakeLoopSource(policeClip, 0.5f, false);
-            contractionSrc = MakeLoopSource(contractionClip, 0.7f, false);
+            Ui.SetClick(sfxSrc, clickClip);
+            bgmSrc = MakeLoopSource(bgmGameplay, 0.55f * GameSession.musicVolume, true);
+            motorSrc = MakeLoopSource(ambientMotor, 0.45f * GameSession.sfxVolume, true);
+            ambSrc = MakeLoopSource(ambulanceClip, 0.6f * GameSession.sfxVolume, false);
+            policeSrc = MakeLoopSource(policeClip, 0.5f * GameSession.sfxVolume, false);
+            contractionSrc = MakeLoopSource(contractionClip, 0.7f * GameSession.sfxVolume, false);
+        }
+
+        void PlaySfx(AudioClip c, float vol = 1f)
+        {
+            if (sfxSrc != null && c != null) sfxSrc.PlayOneShot(c, vol * GameSession.sfxVolume);
         }
 
         AudioSource MakeLoopSource(AudioClip clip, float vol, bool playNow)
@@ -1032,9 +1125,8 @@ namespace Rating5
 
         void PlayRandomHorn()
         {
-            if (sfxSrc == null || hornClips == null || hornClips.Length == 0) return;
-            var c = hornClips[Random.Range(0, hornClips.Length)];
-            if (c != null) sfxSrc.PlayOneShot(c, 0.65f);
+            if (hornClips == null || hornClips.Length == 0) return;
+            PlaySfx(hornClips[Random.Range(0, hornClips.Length)], 0.65f);
         }
 
         void SetAudioPaused(bool paused)
@@ -1059,7 +1151,7 @@ namespace Rating5
             state = State.Over;
             overReason = reason;
             StopLoopAudio();
-            if (sfxSrc != null && looseClip != null) sfxSrc.PlayOneShot(looseClip);
+            PlaySfx(looseClip, 0.75f);
         }
 
         void Complete()
@@ -1068,7 +1160,7 @@ namespace Rating5
             GameSession.violations = violations;
             GameSession.collisions = collisions;
             StopLoopAudio();
-            if (sfxSrc != null && victoryClip != null) sfxSrc.PlayOneShot(victoryClip);
+            PlaySfx(victoryClip);
         }
 
         void Resume() { state = State.Playing; Time.timeScale = 1f; SetAudioPaused(false); }
@@ -1091,31 +1183,55 @@ namespace Rating5
 
             if (state == State.Paused)
             {
-                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.6f));
-                float cx = Ui.W / 2f;
-                Ui.Text(new Rect(cx - 300, 190, 600, 80), "PAUSE", 64, TextAnchor.MiddleCenter);
-                if (Ui.Button(new Rect(cx - 150, 300, 300, 60), "Lanjut")) Resume();
-                if (Ui.Button(new Rect(cx - 150, 380, 300, 60), "Ulangi")) Retry();
-                if (Ui.Button(new Rect(cx - 150, 460, 300, 60), "Menu Utama")) ToMenu();
+                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.65f));
+                float cx = Ui.W * 0.5f;
+                float ww = 181f * 3.5f, wh = 132f * 3.5f;
+                float wx = cx - ww * 0.5f, wy = (Ui.H - wh) * 0.5f;
+
+                if (skin.uiWindow != null) Ui.Sprite(new Rect(wx, wy, ww, wh), skin.uiWindow);
+                else Ui.Fill(new Rect(wx, wy, ww, wh), new Color(0.85f, 0.85f, 0.8f));
+
+                Ui.Text(new Rect(wx + 32f, wy + 34f, ww - 64f, 48f), "PAUSE", 28, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+
+                float bw = 86f * 3.0f, bh = 25f * 3.0f; // 258 x 75
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + 115f, bw, bh), skin.uiButton, "LANJUT", 20, Ui.ArmyGreen, skin.uiFont)) Resume();
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + 205f, bw, bh), skin.uiButton, "ULANGI", 20, Ui.ArmyGreen, skin.uiFont)) Retry();
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + 295f, bw, bh), skin.uiButton, "MENU UTAMA", 17, Ui.ArmyGreen, skin.uiFont)) ToMenu();
             }
             else if (state == State.Over)
             {
-                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0.3f, 0, 0, 0.7f));
-                float cx = Ui.W / 2f;
-                Ui.Text(new Rect(cx - 400, 170, 800, 80), "GAME OVER", 64, TextAnchor.MiddleCenter, ColRed);
-                Ui.Text(new Rect(cx - 400, 260, 800, 80), overReason, 28, TextAnchor.MiddleCenter);
-                if (Ui.Button(new Rect(cx - 150, 380, 300, 60), "Coba Lagi")) Retry();
-                if (Ui.Button(new Rect(cx - 150, 460, 300, 60), "Menu Utama")) ToMenu();
+                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.65f));
+                float cx = Ui.W * 0.5f;
+                float ww = 181f * 3.5f, wh = 132f * 3.5f;
+                float wx = cx - ww * 0.5f, wy = (Ui.H - wh) * 0.5f;
+
+                if (skin.uiWindow != null) Ui.Sprite(new Rect(wx, wy, ww, wh), skin.uiWindow);
+                else Ui.Fill(new Rect(wx, wy, ww, wh), new Color(0.85f, 0.85f, 0.8f));
+
+                Ui.Text(new Rect(wx + 32f, wy + 30f, ww - 64f, 48f), "MISI GAGAL", 28, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+                Ui.Text(new Rect(wx + 48f, wy + 86f, ww - 96f, 120f), overReason, 15, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+
+                float bw = 86f * 3.1f, bh = 25f * 2.8f; // 266.6 x 70
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + 230f, bw, bh), skin.uiButton, "NARIK LAGI", 18, Ui.ArmyGreen, skin.uiFont)) Retry();
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + 314f, bw, bh), skin.uiButton, "NGANGGUR DULU", 15, Ui.ArmyGreen, skin.uiFont)) ToMenu();
             }
             else if (state == State.Complete)
             {
-                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0.2f, 0.05f, 0.8f));
-                float cx = Ui.W / 2f;
-                Ui.Text(new Rect(cx - 400, 170, 800, 80), "SAMPAI DI RUMAH SAKIT!", 56, TextAnchor.MiddleCenter, ColGreen);
-                Ui.Text(new Rect(cx - 400, 270, 800, 40),
-                    "Pelanggaran: " + violations + "    Tabrakan: " + collisions +
-                    (cfg.hasTimer ? "    Sisa waktu: " + Mathf.CeilToInt(timeLeft) + "s" : ""), 24, TextAnchor.MiddleCenter);
-                if (Ui.Button(new Rect(cx - 150, 370, 300, 60), "Lanjut")) ToEnding();
+                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.65f));
+                float cx = Ui.W * 0.5f;
+                float ww = 181f * 3.5f, wh = 132f * 3.5f;
+                float wx = cx - ww * 0.5f, wy = (Ui.H - wh) * 0.5f;
+
+                if (skin.uiWindow != null) Ui.Sprite(new Rect(wx, wy, ww, wh), skin.uiWindow);
+                else Ui.Fill(new Rect(wx, wy, ww, wh), new Color(0.85f, 0.85f, 0.8f));
+
+                Ui.Text(new Rect(wx + 32f, wy + 34f, ww - 64f, 48f), "MISI SUKSES", 28, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+                Ui.Text(new Rect(wx + 48f, wy + 100f, ww - 96f, 140f),
+                    "Ibu hamil berhasil sampai di rumah sakit dengan selamat!\nPak Mulyono pun ditangkap polisi...",
+                    15, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+
+                float bw = 86f * 3.0f, bh = 25f * 3.0f;
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + wh - bh - 42f, bw, bh), skin.uiButton, "NEXT", 22, Ui.ArmyGreen, skin.uiFont)) ToEnding();
             }
         }
 
@@ -1251,7 +1367,7 @@ namespace Rating5
                 if (rage >= 1f && rageTimer <= 0f)
                 {
                     if (skin.uiSpace != null)
-                        Ui.Sprite(new Rect(rbx + 6f * rsc, rby + 26f * rsc, 18f * rsc, 5f * rsc), skin.uiSpace);
+                        Ui.Sprite(new Rect(rbx + 8f * rsc, rby + 25f * rsc, 18f * rsc, 5f * rsc), skin.uiSpace);
                     else
                         Ui.Text(new Rect(rbx, rby - 32f, rw, 28f), "SPACE", 22, TextAnchor.MiddleCenter, ColYellow);
                 }
