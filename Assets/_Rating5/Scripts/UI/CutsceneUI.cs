@@ -76,10 +76,11 @@ namespace Rating5
                         {
                             "Mulyono, seorang driver ojol yang setiap hari berjibaku di jalan.",
                             "Dulunya dia seorang berdasi yang sukses.",
-                            "Namun, terlalu keras mengejar dunia, sampai tak sempat mengantar putranya ke rumah sakit.",
+                            "Namun, terlalu keras mengejar dunia...",
+                            "Sampai tak sempat mengantar putranya ke rumah sakit.",
                             "Putranya meninggal... karena terlambat diobati..."
                         },
-                        lineSfx = new AudioClip[4]
+                        lineSfx = new AudioClip[5]
                     },
                     new Slide
                     {
@@ -103,9 +104,10 @@ namespace Rating5
                         lines = new[]
                         {
                             "Sri: \"Akhh... Pak, cepat ya pak ke rumah sakit!\"",
-                            "Mulyono: \"Ya ampun, Mbae, udah kontraksi besar ini, saya bantu naik biar langsung ngebut ke rumah sakitnya.\""
+                            "Mulyono: \"Ya ampun, Mbae, udah kontraksi besar ini...\"",
+                            "Mulyono: \"Saya bantu naik biar langsung ngebut ke rumah sakit.\""
                         },
-                        lineSfx = new[] { sfxNgosNgosan, null }
+                        lineSfx = new[] { sfxNgosNgosan, null, null }
                     },
                     new Slide
                     {
@@ -115,10 +117,11 @@ namespace Rating5
                         fallbackLabel = "[Scene 2 B - Mulyono tancap gas]",
                         lines = new[]
                         {
-                            "Sri mencengkeram keras dan terus berteriak kesakitan karena kontraksi.",
-                            "Mulyono langsung tancap gas ke rumah sakit, tanpa memedulikan padatnya lalu lintas dan lampu merah."
+                            "Sri mencengkeram keras dan terus berteriak kesakitan.",
+                            "Mulyono langsung tancap gas ke rumah sakit...",
+                            "Tanpa memedulikan padatnya lalu lintas dan lampu merah."
                         },
-                        lineSfx = new[] { sfxScream, sfxTancapGas }
+                        lineSfx = new[] { sfxScream, sfxTancapGas, null }
                     },
                     new Slide
                     {
@@ -147,16 +150,22 @@ namespace Rating5
                         fallbackLabel = "[Scene 3 - Di balik jeruji besi]",
                         lines = new[]
                         {
-                            "Pak Mulyono berada di balik jeruji besi, ia dijenguk oleh Sri.",
-                            "Sri: \"Saya tidak tahu harus berterima kasih seperti apa. Tanpa bapak saya akan kehilangan bayi ini...\"",
-                            "Sri: \"Jika itu terjadi, saya mungkin akan terus dihantui dengan penyesalan atas kegagalan... baik sebagai manusia maupun perempuan.\"",
+                            "Pak Mulyono berada di balik jeruji besi, dijenguk oleh Sri.",
+                            "Sri: \"Saya tidak tahu harus berterima kasih seperti apa.\"",
+                            "Sri: \"Tanpa bapak saya akan kehilangan bayi ini...\"",
+                            "Sri: \"Jika itu terjadi, saya akan terus dihantui penyesalan...\"",
+                            "Sri: \"Atas kegagalan, baik sebagai manusia maupun perempuan.\"",
                             "[Bayinya menangis...]",
-                            "Sri: \"Ututututu... Dengan hadirnya bayi ini, saya memiliki kekuatan teguh untuk melanjutkan hidup. Untuk memberikan tempat yang layak, makanan yang bergizi, dan pendidikan tinggi.\"",
+                            "Sri: \"Ututututu... Dengan hadirnya bayi ini...\"",
+                            "Sri: \"Saya punya kekuatan teguh untuk melanjutkan hidup.\"",
+                            "Sri: \"Memberi tempat layak, makanan bergizi, dan pendidikan tinggi.\"",
                             "Mulyono tersenyum bahagia melihat momen tersebut.",
                             "Mulyono: \"Ya!!!\"",
-                            "Mulyono: \"Jagalah dia baik-baik, dulu aku melepaskan satu tangan dan aku menghabiskan sisa hidupku untuk menyesalinya...\""
+                            "Mulyono: \"Jagalah dia baik-baik...\"",
+                            "Mulyono: \"Dulu aku melepaskan satu tangan...\"",
+                            "Mulyono: \"Dan aku menghabiskan sisa hidupku untuk menyesalinya...\""
                         },
-                        lineSfx = new AudioClip[8]
+                        lineSfx = new AudioClip[14]
                     },
                     new Slide
                     {
@@ -168,7 +177,7 @@ namespace Rating5
                         {
                             "RATING 5 — Terima kasih, Pak Mulyono."
                         },
-                        lineSfx = new[] { sfxVictory }
+                        lineSfx = new AudioClip[1]
                     }
                 };
             }
@@ -249,6 +258,8 @@ namespace Rating5
             return (arr != null && idx >= 0 && idx < arr.Length) ? arr[idx] : null;
         }
 
+        public static GameObject PersistentBgm;
+
         void Finish()
         {
             if (typeSrc != null) typeSrc.Stop();
@@ -267,7 +278,24 @@ namespace Rating5
                     SceneManager.LoadScene(SceneNames.Gameplay);
                 }
             }
-            else SceneManager.LoadScene(SceneNames.Credits);
+            else
+            {
+                // biarkan BGM Scene 3 terus berlanjut sampai Credit Scene
+                if (musicSrc != null && musicSrc.isPlaying)
+                {
+                    var keeper = new GameObject("CutsceneBgmKeeper");
+                    var ks = keeper.AddComponent<AudioSource>();
+                    ks.clip = musicSrc.clip;
+                    ks.loop = true;
+                    ks.volume = musicSrc.volume;
+                    ks.time = musicSrc.time;
+                    ks.Play();
+                    DontDestroyOnLoad(keeper);
+                    PersistentBgm = keeper;
+                    musicSrc.Stop();
+                }
+                SceneManager.LoadScene(SceneNames.Credits);
+            }
         }
 
         void Update()
@@ -319,7 +347,8 @@ namespace Rating5
                     if (typeProgress < len)
                     {
                         typeProgress = Mathf.Min(len, typeProgress + CharsPerSec * dt);
-                        typingNow = true;
+                        bool isBintangLima = GameSession.cutscene == CutsceneType.Ending && slideIdx == 1;
+                        if (!isBintangLima) typingNow = true;
                     }
                     else
                     {
@@ -375,6 +404,15 @@ namespace Rating5
                 int count = Mathf.Clamp(Mathf.FloorToInt(typeProgress), 0, full.Length);
                 string shown = full.Substring(0, count);
 
+                // beri warna pada nama pembicara (Mulyono = hijau, Sri = merah muda)
+                string speaker = full.StartsWith("Mulyono:") ? "Mulyono:" : (full.StartsWith("Sri:") ? "Sri:" : null);
+                if (speaker != null && shown.Length > 0)
+                {
+                    string hex = speaker == "Mulyono:" ? "#52EB6B" : "#FF85B8";
+                    int pre = Mathf.Min(shown.Length, speaker.Length);
+                    shown = "<color=" + hex + ">" + shown.Substring(0, pre) + "</color>" + shown.Substring(pre);
+                }
+
                 float frameW = Mathf.Min(Ui.W, Ui.H * (4f / 3f));
                 float frameX = cx - frameW * 0.5f;
                 if (s.img == null)
@@ -383,8 +421,8 @@ namespace Rating5
                 }
                 else
                 {
-                    Ui.Fill(new Rect(frameX + 24f, Ui.H - 156f, frameW - 48f, 128f), new Color(0.05f, 0.05f, 0.06f, 0.82f * alpha));
-                    Ui.Text(new Rect(frameX + 44f, Ui.H - 146f, frameW - 88f, 108f), shown, 17, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, alpha), uiFont);
+                    Ui.Fill(new Rect(frameX + 24f, Ui.H - 122f, frameW - 48f, 96f), new Color(0.05f, 0.05f, 0.06f, 0.82f * alpha));
+                    Ui.Text(new Rect(frameX + 44f, Ui.H - 114f, frameW - 88f, 80f), shown, 17, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, alpha), uiFont);
                 }
             }
 

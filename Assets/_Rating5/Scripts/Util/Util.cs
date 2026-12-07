@@ -105,7 +105,7 @@ namespace Rating5
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
             if (label == null)
             {
-                label = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true };
+                label = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, wordWrap = true, richText = true };
                 button = new GUIStyle(GUI.skin.button) { fontStyle = FontStyle.Bold };
             }
         }
@@ -159,8 +159,9 @@ namespace Rating5
             label.alignment = anchor;
             if (shadow)
             {
+                string plain = s.IndexOf('<') >= 0 ? System.Text.RegularExpressions.Regex.Replace(s, "<.*?>", string.Empty) : s;
                 label.normal.textColor = new Color(0, 0, 0, 0.8f);
-                GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), s, label);
+                GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), plain, label);
             }
             label.normal.textColor = col ?? Color.white;
             GUI.Label(r, s, label);

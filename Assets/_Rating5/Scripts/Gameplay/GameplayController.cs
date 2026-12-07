@@ -39,7 +39,7 @@ namespace Rating5
         static readonly Color ColYellowDim = new Color(0.35f, 0.3f, 0.05f);
         static readonly Color ColRed = new Color(0.95f, 0.15f, 0.15f);
 
-        enum State { Playing, Arriving, Paused, Over, Complete }
+        enum State { Tutorial, Playing, Arriving, Paused, Over, Complete }
         enum PoliceState { Far, Near }
         enum Kind { Car, Boost, Bubble, Rage, Light, CrossCar }
 
@@ -99,6 +99,7 @@ namespace Rating5
         float playerX;
         float distance, timeLeft, elapsed, iframe, boostT, slowT, recoverT, ambTimer;
         float rage, rageTimer, rageAccum, smokeCooldown, ngantukTimer = 4f;
+        float endStartY, endStartDist;
         float nextRandomBoostTime, nextRandomAmbTime;
         float bumilTolerance, bumilFlash;
         bool rageDue, boostDue, ambDue, wasRageActive;
@@ -136,7 +137,16 @@ namespace Rating5
             BuildWorld();
             SetupAudio();
 
-            state = State.Playing;
+            if (!GameSession.tutorialShown)
+            {
+                state = State.Tutorial;
+                Time.timeScale = 0f;
+                SetAudioPaused(true);
+            }
+            else
+            {
+                state = State.Playing;
+            }
             playerX = LaneX[lane];
             timeLeft = cfg.timeLimit;
             police = PoliceState.Near;
@@ -240,18 +250,15 @@ namespace Rating5
             elapsed += dt;
             float speed = cfg.baseSpeed * SpeedRamp() * slowMul * boostMul * rageMul;
 
-            if (state == State.Playing)
+            distance += speed * dt;
+            if (state == State.Playing && cfg.hasTimer)
             {
-                distance = Mathf.Min(cfg.targetDistance, distance + speed * dt);
-                if (cfg.hasTimer)
+                timeLeft -= dt;
+                if (timeLeft <= 0f) { timeLeft = 0f; EndGame("Waktu habis! Ibu melahirkan di jalan..."); return; }
+                if (contractionSrc != null)
                 {
-                    timeLeft -= dt;
-                    if (timeLeft <= 0f) { timeLeft = 0f; EndGame("Waktu habis! Ibu melahirkan di jalan..."); return; }
-                    if (contractionSrc != null)
-                    {
-                        if (timeLeft <= 20f && !contractionSrc.isPlaying) contractionSrc.Play();
-                        else if (timeLeft > 20f && contractionSrc.isPlaying) contractionSrc.Stop();
-                    }
+                    if (timeLeft <= 20f && !contractionSrc.isPlaying) contractionSrc.Play();
+                    else if (timeLeft > 20f && contractionSrc.isPlaying) contractionSrc.Stop();
                 }
             }
 
@@ -273,9 +280,10 @@ namespace Rating5
                 {
                     state = State.Arriving;
                     float yA = -Mod(distance, groundH);
-                    int n = Mathf.CeilToInt((TopY + groundH * 0.5f - yA) / groundH);
-                    float ey = yA + n * groundH;
-                    endTileSr = Box.Make("EndMap", Color.white, new Vector2(GroundW, groundH), new Vector3(0f, ey, -0.02f), 0, skin.endMap);
+                    int n = Mathf.CeilToInt((6f + groundH * 0.5f - yA) / groundH);
+                    endStartY = yA + n * groundH;
+                    endStartDist = distance;
+                    endTileSr = Box.Make("EndMap", Color.white, new Vector2(GroundW, groundH), new Vector3(0f, endStartY, -0.02f), 0, skin.endMap);
                 }
                 else
                 {
@@ -285,7 +293,7 @@ namespace Rating5
             else if (state == State.Arriving && endTileSr != null)
             {
                 var ep = endTileSr.transform.position;
-                ep.y -= speed * dt;
+                ep.y = endStartY - (distance - endStartDist);
                 if (ep.y <= 0f)
                 {
                     ep.y = 0f;
@@ -670,18 +678,18 @@ namespace Rating5
                             continue;
                         }
 
-                        // saat Rage + Shield aktif: kebal 1x tabrak, lalu shield langsung pecah
-                        if (rageTimer > 0f)
+                        if (e.kind == Kind.CrossCar)
+                        {
+                            CrashHeadOn("Tertabrak mobil di perempatan lampu merah!");
+                        }
+                        // saat Rage + Shield aktif: kebal 1x tabrak mobil biasa, lalu shield langsung pecah
+                        else if (rageTimer > 0f)
                         {
                             SpawnChat(e.t, true);
                             MakeGhost(e, p.x >= playerX ? 1 : -1);
                             rageTimer = 0f;
                             iframe = 0.6f;
                             PlaySfx(crashClip, 0.7f);
-                        }
-                        else if (e.kind == Kind.CrossCar)
-                        {
-                            CrashHeadOn("Tertabrak mobil di perempatan lampu merah!");
                         }
                         else if (iframe <= 0f)
                         {
@@ -785,7 +793,9 @@ namespace Rating5
 
         void UpdatePlayerVisual(float dt)
         {
-            playerX = Mathf.MoveTowards(playerX, LaneX[lane], 30f * dt);
+            float targetX = state == State.Arriving ? -4.8f : LaneX[lane];
+            float moveSpd = state == State.Arriving ? 8f : 30f;
+            playerX = Mathf.MoveTowards(playerX, targetX, moveSpd * dt);
             playerSr.transform.position = new Vector3(playerX, PlayerY, 0);
 
             bool isRage = rageTimer > 0f;
@@ -1181,7 +1191,32 @@ namespace Rating5
             Ui.Begin();
             DrawHud();
 
-            if (state == State.Paused)
+            if (state == State.Tutorial)
+            {
+                Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.65f));
+                float cx = Ui.W * 0.5f;
+                float ww = 181f * 3.5f, wh = 132f * 3.5f;
+                float wx = cx - ww * 0.5f, wy = (Ui.H - wh) * 0.5f;
+
+                if (skin.uiWindow != null) Ui.Sprite(new Rect(wx, wy, ww, wh), skin.uiWindow);
+                else Ui.Fill(new Rect(wx, wy, ww, wh), new Color(0.85f, 0.85f, 0.8f));
+
+                Ui.Text(new Rect(wx + 32f, wy + 30f, ww - 64f, 48f), "CARA MAIN", 26, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+                Ui.Text(new Rect(wx + 48f, wy + 88f, ww - 96f, 210f),
+                    "A / D ATAU PANAH: PINDAH JALUR\n\n" +
+                    "SPACE: SHIELD SAAT RAGE PENUH\n\n" +
+                    "AMBIL BOOST UNTUK TEROBOS LAMPU MERAH!\n" +
+                    "HINDARI TABRAKAN & KEJAR WAKTU.",
+                    13, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+
+                float bw = 86f * 3.0f, bh = 25f * 3.0f;
+                if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + wh - bh - 42f, bw, bh), skin.uiButton, "GAS!", 22, Ui.ArmyGreen, skin.uiFont))
+                {
+                    GameSession.tutorialShown = true;
+                    Resume();
+                }
+            }
+            else if (state == State.Paused)
             {
                 Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.65f));
                 float cx = Ui.W * 0.5f;
@@ -1282,7 +1317,7 @@ namespace Rating5
             {
                 int t = Mathf.CeilToInt(timeLeft);
                 Color tc = t <= 20 ? ColRed : Color.white;
-                Ui.Text(new Rect(W / 2f - 150, 16, 300, 40), "Kontraksi: " + (t / 60) + ":" + (t % 60).ToString("00"), 28, TextAnchor.MiddleCenter, tc);
+                Ui.Text(new Rect(W / 2f - 220, 16, 440, 44), "KONTRAKSI: " + (t / 60) + ":" + (t % 60).ToString("00"), 20, TextAnchor.MiddleCenter, tc, skin.uiFont);
             }
 
             // indikator lampu lalu lintas di kanan atas, di atas informasi lain
@@ -1380,8 +1415,6 @@ namespace Rating5
                 Ui.Fill(new Rect(rbx, rby, 160f, 22f), new Color(0.2f, 0.2f, 0.2f, 0.8f));
                 Ui.Fill(new Rect(rbx, rby, 160f * rageFill, 22f), ColYellow);
             }
-
-            Ui.Text(new Rect(20, Ui.H - 36, 760, 28), "A/D atau panah: pindah jalur   Space: aktifkan Rage   Esc: pause", 16, TextAnchor.MiddleLeft, new Color(1, 1, 1, 0.7f));
         }
     }
 }

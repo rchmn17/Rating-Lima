@@ -20,6 +20,7 @@ namespace Rating5
         public static CutsceneType cutscene = CutsceneType.Intro;
         public static bool skipCutscene = false;
         public static bool logoShown = false;
+        public static bool tutorialShown = false;
         public static float musicVolume = 1f;
         public static float sfxVolume = 1f;
 

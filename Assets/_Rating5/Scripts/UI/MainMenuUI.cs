@@ -196,9 +196,11 @@ namespace Rating5
                 Ui.Text(new Rect(lx, wy + 215f, 160f, 48f), "SFX", 20, TextAnchor.MiddleLeft, Ui.ArmyGreen, uiFont, false);
                 GameSession.sfxVolume = Ui.VolumeSlider(new Rect(barX, wy + 215f, barW, barH), uiBar, uiWheel, GameSession.sfxVolume);
 
-                float cbw = 86f * 2.8f, cbh = 25f * 2.8f;
-                if (Ui.SpriteButton(new Rect(cx - cbw * 0.5f, wy + wh - cbh - 42f, cbw, cbh), uiButton, "TUTUP", 20, Ui.ArmyGreen, uiFont))
+                float cbw = 86f * 2.6f, cbh = 25f * 2.6f;
+                if (Ui.SpriteButton(new Rect(cx - cbw - 14f, wy + wh - cbh - 42f, cbw, cbh), uiButton, "TUTUP", 18, Ui.ArmyGreen, uiFont))
                     showSettings = false;
+                if (Ui.SpriteButton(new Rect(cx + 14f, wy + wh - cbh - 42f, cbw, cbh), uiButton, "KELUAR", 18, Ui.ArmyGreen, uiFont))
+                    Application.Quit();
             }
 
             if (menuFade > 0.01f)
