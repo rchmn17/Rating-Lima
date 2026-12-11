@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &761184642
+--- !u!1 &14603372
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,9 +127,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 761184645}
-  - component: {fileID: 761184644}
-  - component: {fileID: 761184643}
+  - component: {fileID: 14603375}
+  - component: {fileID: 14603374}
+  - component: {fileID: 14603373}
   m_Layer: 0
   m_Name: GameplayController
   m_TagString: Untagged
@@ -137,13 +137,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &761184643
+--- !u!114 &14603373
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 761184642}
+  m_GameObject: {fileID: 14603372}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5597af66f0e105448ba96cd5a96a23f6, type: 3}
@@ -153,41 +153,115 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 37ae5ded8723da24c8c2f2ff0cb37ff0, type: 2}
   - {fileID: 11400000, guid: b8fa99dcc86f9f240a85d54b0cb0e392, type: 2}
   - {fileID: 11400000, guid: e561bbcf6bc86d44c95aed7ddf6421b2, type: 2}
-  skin: {fileID: 761184644}
+  skin: {fileID: 14603374}
   bgmGameplay: {fileID: 8300000, guid: 4dfe1374315ba5540bb0faacd15d3079, type: 3}
   ambientMotor: {fileID: 8300000, guid: 83aa363a4daf12d41af0f02642169eaa, type: 3}
-  looseClip: {fileID: 0}
+  looseClip: {fileID: 8300000, guid: 5a05346fac196bd4a940925e2b476546, type: 3}
   victoryClip: {fileID: 8300000, guid: de0273a361bd18e448e54a259f1b8785, type: 3}
---- !u!114 &761184644
+  ambulanceClip: {fileID: 8300000, guid: d71fc85d4850cfc4ab7b0a1507d4db26, type: 3}
+  boostClip: {fileID: 8300000, guid: 8f3f917d48e1d41498946a62ed8af236, type: 3}
+  crashClip: {fileID: 8300000, guid: 5a56e3ed0bec7ae4187bd95e4cd4a412, type: 3}
+  policeClip: {fileID: 8300000, guid: 5e5b6838f056af14e806f14d819317e3, type: 3}
+  contractionClip: {fileID: 8300000, guid: 29778f5b1ca6f7e49a88d655d9266d6d, type: 3}
+  bumilFullClip: {fileID: 0}
+  collectClip: {fileID: 8300000, guid: b2d45134684ce4141a0c00462ee67779, type: 3}
+  clickClip: {fileID: 8300000, guid: d14efe65972df114d92cd513c46d54ca, type: 3}
+  hornClips:
+  - {fileID: 8300000, guid: a8de152f8b7d34f43894d82374cf711b, type: 3}
+  - {fileID: 8300000, guid: b8945b5f34ff07c4db376cf48ed95cc5, type: 3}
+  - {fileID: 8300000, guid: 496531594f018b645880c844a3af1949, type: 3}
+--- !u!114 &14603374
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 761184642}
+  m_GameObject: {fileID: 14603372}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c979bfb626653a140839b4fcdd0b4948, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Rating5.Skin
-  roadTile: {fileID: 0}
+  roadTile: {fileID: -3878557786174838139, guid: 6cfa266ba85b7aa4eab8c8347cc7d1d2, type: 3}
   sidewalk: {fileID: 0}
-  player: {fileID: 0}
-  police: {fileID: 0}
-  ambulance: {fileID: 0}
-  cars: []
-  boostPad: {fileID: 0}
-  ambulanceBubble: {fileID: 0}
+  streetLamps:
+  - {fileID: 2599969905456701152, guid: b3b215ce9855af240a5374b58fbfbe1d, type: 3}
+  - {fileID: 4145382706316886449, guid: b3b215ce9855af240a5374b58fbfbe1d, type: 3}
+  - {fileID: 4427790141269597716, guid: b3b215ce9855af240a5374b58fbfbe1d, type: 3}
+  - {fileID: -5243597774938965349, guid: b3b215ce9855af240a5374b58fbfbe1d, type: 3}
+  - {fileID: 3552273061685842675, guid: b3b215ce9855af240a5374b58fbfbe1d, type: 3}
+  - {fileID: -1247737698086456196, guid: b3b215ce9855af240a5374b58fbfbe1d, type: 3}
+  intersectionMap: {fileID: 2335090504011718442, guid: 163dc4ce49cdff94ba93bb18fad4628f, type: 3}
+  trafficLightOverlay: {fileID: -7370377198007422738, guid: 758806c43ac1bc04cb52d0a568a34960, type: 3}
+  endMap: {fileID: 6870512222582561933, guid: 495f470f4e21a0146884b4505c445c08, type: 3}
+  player: {fileID: 1749886725, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  playerBuffed: {fileID: 303713869047055718, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  shield: {fileID: 1216182872, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  police: {fileID: 991425323, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  ambulance: {fileID: -473668853, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  cars:
+  - {fileID: 577745006, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 1029044078, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -2121075204, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 1000890829, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 771486833, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -8879588516251874883, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 1496748101, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -1974147538, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 116194964, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  smoke:
+  - {fileID: 4954411476233480656, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -4828553784839495080, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -6280555013986236819, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 9175431221564861071, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  nos:
+  - {fileID: -829673582, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -7421843573942125582, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -6999574236623538112, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: -1429102084535072850, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 1686785398836355476, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 684814623, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  - {fileID: 488506182, guid: 644ead92d2c54b143b45608186c9f237, type: 3}
+  boostPad: {fileID: -6059177540583561391, guid: f178823bf0557b3489061acd25669128, type: 3}
+  ambulanceBubble: {fileID: -828548471967300461, guid: f178823bf0557b3489061acd25669128, type: 3}
+  rageItem: {fileID: 8953364942427822486, guid: f178823bf0557b3489061acd25669128, type: 3}
   crossCar: {fileID: 0}
   stopLine: {fileID: 0}
   trafficLamp: {fileID: 0}
---- !u!4 &761184645
+  uiPhone: {fileID: 949164458477236392, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiBarTemplate: {fileID: 7248195285499234880, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiPhoneBarFill: {fileID: 1231515025, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiPhoneLocation: {fileID: 2369325985337955491, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiPhoneOjol: {fileID: 4220098031111421954, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiRageTemplate: {fileID: -3023224173425701374, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiRageBar: {fileID: -3463427664150921574, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiSpace: {fileID: 1085040975, guid: f178823bf0557b3489061acd25669128, type: 3}
+  uiBumilTemplate: {fileID: 1750707268846070645, guid: c9cd832b38bc39247a3a9b44357aa6b8, type: 3}
+  uiBumilFill: {fileID: -602530793, guid: c9cd832b38bc39247a3a9b44357aa6b8, type: 3}
+  uiBumilNone: {fileID: 1202671606, guid: c9cd832b38bc39247a3a9b44357aa6b8, type: 3}
+  uiTrafficFrame: {fileID: -7370377198007422738, guid: f68987aa11ea46b44ad46c08be939822, type: 3}
+  uiTrafficGreen: {fileID: 50300975635079256, guid: f68987aa11ea46b44ad46c08be939822, type: 3}
+  uiTrafficYellow: {fileID: -6287633577782436890, guid: f68987aa11ea46b44ad46c08be939822, type: 3}
+  uiTrafficRed: {fileID: -5082989507841511259, guid: f68987aa11ea46b44ad46c08be939822, type: 3}
+  uiFont: {fileID: 12800000, guid: 524666df675e1074b952552f753a9193, type: 3}
+  uiWindow: {fileID: -9051692800306759852, guid: e05a03c83d00da94a9abf9c65afa5408, type: 3}
+  uiButton: {fileID: -5873810116918662084, guid: e05a03c83d00da94a9abf9c65afa5408, type: 3}
+  uiBar: {fileID: 1182513766734932090, guid: e05a03c83d00da94a9abf9c65afa5408, type: 3}
+  uiWheel: {fileID: 2003857370071509399, guid: e05a03c83d00da94a9abf9c65afa5408, type: 3}
+  chatHit:
+  - {fileID: 3899264874753553345, guid: a03cd75818130fb4b8bc0aad6dafad98, type: 3}
+  - {fileID: -5203616152954494360, guid: a03cd75818130fb4b8bc0aad6dafad98, type: 3}
+  - {fileID: -2627148458229482222, guid: a03cd75818130fb4b8bc0aad6dafad98, type: 3}
+  - {fileID: -8266657992412477675, guid: a03cd75818130fb4b8bc0aad6dafad98, type: 3}
+  - {fileID: -3469251998440564362, guid: a03cd75818130fb4b8bc0aad6dafad98, type: 3}
+  chatNgantuk: {fileID: -8914080757330995378, guid: a03cd75818130fb4b8bc0aad6dafad98, type: 3}
+--- !u!4 &14603375
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 761184642}
+  m_GameObject: {fileID: 14603372}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -196,7 +270,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1120108952
+--- !u!1 &202799219
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -204,9 +278,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1120108955}
-  - component: {fileID: 1120108954}
-  - component: {fileID: 1120108953}
+  - component: {fileID: 202799222}
+  - component: {fileID: 202799221}
+  - component: {fileID: 202799220}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -214,25 +288,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!81 &1120108953
+--- !u!81 &202799220
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1120108952}
+  m_GameObject: {fileID: 202799219}
   m_Enabled: 1
---- !u!20 &1120108954
+--- !u!20 &202799221
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1120108952}
+  m_GameObject: {fileID: 202799219}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.1, g: 0.35, b: 0.12, a: 1}
+  m_BackGroundColor: {r: 0.08, g: 0.08, b: 0.09, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -273,13 +347,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &1120108955
+--- !u!4 &202799222
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1120108952}
+  m_GameObject: {fileID: 202799219}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: -10}
@@ -292,5 +366,5 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1120108955}
-  - {fileID: 761184645}
+  - {fileID: 202799222}
+  - {fileID: 14603375}

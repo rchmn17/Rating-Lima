@@ -89,6 +89,7 @@ namespace Rating5.EditorTools
                 skin.police = FindSlice(veh, "police");
                 skin.ambulance = FindSlice(veh, "ambulance");
                 skin.cars = LoadSlicesPrefix(veh, "vehicle_");
+                skin.motorcycles = LoadSlicesPrefix(veh, "motorcycle_");
                 skin.smoke = LoadSlicesPrefix(veh, "smoke");
                 skin.nos = LoadSlicesPrefix(veh, "nos");
 

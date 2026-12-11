@@ -39,7 +39,7 @@ namespace Rating5
         static readonly Color ColYellowDim = new Color(0.35f, 0.3f, 0.05f);
         static readonly Color ColRed = new Color(0.95f, 0.15f, 0.15f);
 
-        enum State { Playing, Arriving, Paused, Over, Complete }
+        enum State { Playing, Arriving, Paused, CallFriends, Over, Complete }
         enum PoliceState { Far, Near }
         enum Kind { Car, Boost, Bubble, Rage, Light, CrossCar }
 
@@ -66,7 +66,7 @@ namespace Rating5
             public SpriteRenderer sr, extra;
             public Kind kind;
             public Vector2 half;
-            public float ownSpeed, vx, startY;
+            public float ownSpeed, vx, startY, slowT;
             public bool ghost, flee, passed, crossSpawned;
             public int fleeDir, lightState; // 0 hijau, 1 kuning berkedip, 2 merah
             public List<Att> atts;          // objek yang menempel (peta perempatan, overlay lampu)
@@ -78,8 +78,19 @@ namespace Rating5
         PoliceState police;
         readonly List<Ent> ents = new List<Ent>();
 
+        // formasi panah 3 baris ojol pelindung Mulyono
+        static readonly Vector2[] OjolArrowOffsets =
+        {
+            new Vector2( 0.00f,  1.65f), // Baris 1 (ujung panah)
+            new Vector2(-1.00f,  0.55f), // Baris 2 kiri
+            new Vector2( 1.00f,  0.55f), // Baris 2 kanan
+            new Vector2(-1.85f, -0.60f), // Baris 3 kiri
+            new Vector2( 1.85f, -0.60f), // Baris 3 kanan
+        };
+
         // dunia
         SpriteRenderer playerSr, shieldSr, policeSr, ambSr, tileA, tileB, endTileSr;
+        readonly List<SpriteRenderer> ojolFriends = new List<SpriteRenderer>();
         readonly List<Transform> dashes = new List<Transform>();
         readonly List<Transform> lamps = new List<Transform>();
         readonly List<Particle> parts = new List<Particle>();
@@ -99,6 +110,9 @@ namespace Rating5
         float playerX;
         float distance, timeLeft, elapsed, iframe, boostT, slowT, recoverT, ambTimer;
         float rage, rageTimer, rageAccum, smokeCooldown, ngantukTimer = 4f;
+        float callFriendsTimer, callFriendsQteTimer, tugValue, tugShake;
+        bool callFriendsUsed;
+        string pendingOverReason = "";
         float nextRandomBoostTime, nextRandomAmbTime;
         float bumilTolerance, bumilFlash;
         bool rageDue, boostDue, ambDue, wasRageActive;
@@ -186,6 +200,13 @@ namespace Rating5
             ambSr = Box.Make("Ambulance", Color.white, new Vector2(1.1f, 2.1f), new Vector3(LaneX[lane], PlayerY + 2.5f, 0), 2, skin.ambulance);
             ambSr.gameObject.SetActive(false);
 
+            for (int i = 0; i < OjolArrowOffsets.Length; i++)
+            {
+                var fsr = Box.Make("OjolFriend_" + i, new Color(0.2f, 0.85f, 0.3f), new Vector2(0.75f, 1.5f), new Vector3(LaneX[lane], PlayerY - 4f, 0), 2, skin.player);
+                fsr.gameObject.SetActive(false);
+                ojolFriends.Add(fsr);
+            }
+
             if (skin.streetLamps != null && skin.streetLamps.Length > 0)
             {
                 for (int side = 0; side < 2; side++)
@@ -213,6 +234,11 @@ namespace Rating5
                 if (state == State.Playing) { state = State.Paused; Time.timeScale = 0f; SetAudioPaused(true); }
                 else if (state == State.Paused) Resume();
             }
+            if (state == State.CallFriends)
+            {
+                UpdateCallFriendsQte(kb, Time.deltaTime);
+                return;
+            }
             if (state != State.Playing && state != State.Arriving) return;
 
             float dt = Time.deltaTime;
@@ -229,6 +255,7 @@ namespace Rating5
             slowT = Mathf.Max(0, slowT - dt);
             ambTimer = Mathf.Max(0, ambTimer - dt);
             rageTimer = Mathf.Max(0, rageTimer - dt);
+            callFriendsTimer = Mathf.Max(0, callFriendsTimer - dt);
             bumilFlash = Mathf.Max(0, bumilFlash - dt);
             if (state == State.Playing)
                 bumilTolerance = Mathf.Max(0f, bumilTolerance - cfg.bumilDecayPerSec * dt);
@@ -272,6 +299,16 @@ namespace Rating5
                 if (skin.endMap != null && tileA != null)
                 {
                     state = State.Arriving;
+                    // saat mulai masuk garis finish: semua kendaraan jadi ghost & langsung mengebut ke depan
+                    for (int i = 0; i < ents.Count; i++)
+                    {
+                        var e = ents[i];
+                        if (e.kind == Kind.Car || e.kind == Kind.CrossCar)
+                        {
+                            e.ghost = true;
+                            e.flee = false;
+                        }
+                    }
                     float yA = -Mod(distance, groundH);
                     int n = Mathf.CeilToInt((TopY + groundH * 0.5f - yA) / groundH);
                     float ey = yA + n * groundH;
@@ -405,47 +442,101 @@ namespace Rating5
             return e;
         }
 
+        const float MinSideGap = 2.8f;
+
+        bool SideHasVehicleNear(bool leftSide, float y)
+        {
+            for (int i = 0; i < ents.Count; i++)
+            {
+                var e = ents[i];
+                if (e.kind != Kind.Car || e.ghost) continue;
+                bool eLeft = e.t.position.x < 0f;
+                if (eLeft == leftSide && Mathf.Abs(e.t.position.y - y) < MinSideGap) return true;
+            }
+            return false;
+        }
+
+        void SpawnRoadVehicle(int laneIdx, float y)
+        {
+            bool oncoming = laneIdx >= 2; // 2 jalur kanan adalah lawan arus
+            bool hasMoto = skin.motorcycles != null && skin.motorcycles.Length > 0;
+            bool isMoto = hasMoto && Random.value < 0.35f;
+            Sprite spr = isMoto
+                ? skin.motorcycles[Random.Range(0, skin.motorcycles.Length)]
+                : ((skin.cars != null && skin.cars.Length > 0) ? skin.cars[Random.Range(0, skin.cars.Length)] : null);
+            Vector2 size = isMoto ? new Vector2(0.75f, 1.5f) : new Vector2(1.1f, 2.1f);
+            Color col = oncoming ? new Color(1f, 0.55f, 0.1f) : Color.HSVToRGB(Random.Range(0f, 0.08f), 0.8f, Random.Range(0.6f, 0.95f));
+            // kecepatan kendaraan di jalan konstan (tanpa kenaikan SpeedRamp)
+            float own = (oncoming ? -0.7f : 1f) * Random.Range(2.5f, 4.5f);
+            var car = NewEnt(Kind.Car, LaneX[laneIdx], y, size, col, spr, 2, own);
+            if (oncoming) car.t.rotation = Quaternion.Euler(0f, 0f, 180f);
+        }
+
         void SpawnRow()
         {
-            int[] lanes = { 0, 1, 2, 3 };
-            for (int i = 3; i > 0; i--) { int j = Random.Range(0, i + 1); int tmp = lanes[i]; lanes[i] = lanes[j]; lanes[j] = tmp; }
-
             float singleChance = Mathf.Lerp(cfg.singleCarChance, Mathf.Min(cfg.singleCarChance, 0.35f), Ramp01());
             int blocked = Random.value < singleChance ? 1 : 2;
 
-            for (int i = 0; i < blocked; i++)
+            // Aturan jalan: di ruas kiri (lajur 0 & 1) maupun ruas kanan (lajur 2 & 3)
+            // tidak pernah ada 2 kendaraan sejajar. Jika 2 kendaraan, wajib 1 kiri + 1 kanan.
+            var used = new bool[4];
+            if (blocked == 1)
             {
-                int laneIdx = lanes[i];
-                bool oncoming = laneIdx >= 2; // 2 jalur kanan adalah lawan arus
-                Sprite spr = (skin.cars != null && skin.cars.Length > 0) ? skin.cars[Random.Range(0, skin.cars.Length)] : null;
-                Color col = oncoming ? new Color(1f, 0.55f, 0.1f) : Color.HSVToRGB(Random.Range(0f, 0.08f), 0.8f, Random.Range(0.6f, 0.95f));
-                float own = (oncoming ? -0.7f : 1f) * Random.Range(2.5f, 4.5f) * SpeedRamp();
-                var car = NewEnt(Kind.Car, LaneX[laneIdx], TopY, new Vector2(1.1f, 2.1f), col, spr, 2, own);
-                if (oncoming) car.t.rotation = Quaternion.Euler(0f, 0f, 180f);
+                int laneIdx = Random.Range(0, 4);
+                if (!SideHasVehicleNear(laneIdx < 2, TopY))
+                {
+                    SpawnRoadVehicle(laneIdx, TopY);
+                    used[laneIdx] = true;
+                }
             }
+            else
+            {
+                int leftLane = Random.Range(0, 2);   // 0 atau 1
+                int rightLane = Random.Range(2, 4);  // 2 atau 3
+                if (!SideHasVehicleNear(true, TopY))
+                {
+                    SpawnRoadVehicle(leftLane, TopY);
+                    used[leftLane] = true;
+                }
+                if (!SideHasVehicleNear(false, TopY))
+                {
+                    SpawnRoadVehicle(rightLane, TopY);
+                    used[rightLane] = true;
+                }
+            }
+
             if (hornCooldown <= 0f && Random.value < 0.35f)
             {
                 PlayRandomHorn();
                 hornCooldown = Random.Range(5f, 9f);
             }
-            int free = blocked;
-            if (rageDue && free < 4)
+
+            var freeLanes = new List<int>(4);
+            for (int i = 0; i < 4; i++) if (!used[i]) freeLanes.Add(i);
+            for (int i = freeLanes.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                int tmp = freeLanes[i]; freeLanes[i] = freeLanes[j]; freeLanes[j] = tmp;
+            }
+
+            int free = 0;
+            if (rageDue && free < freeLanes.Count)
             {
                 rageDue = false;
-                float rx = LaneX[lanes[free++]];
+                float rx = LaneX[freeLanes[free++]];
                 int streak = Random.value < 0.35f ? 3 : (Random.value < 0.65f ? 2 : 1);
                 for (int r = 0; r < streak; r++)
                     NewEnt(Kind.Rage, rx, TopY + r * 1.45f, new Vector2(0.78f, 1.0f), new Color(1f, 0.85f, 0.1f), skin.rageItem, 1);
             }
-            if (boostDue && free < 4)
+            if (boostDue && free < freeLanes.Count)
             {
                 boostDue = false;
-                NewEnt(Kind.Boost, LaneX[lanes[free++]], TopY, new Vector2(0.95f, 1.48f), new Color(1f, 0.9f, 0.1f), skin.boostPad, 1);
+                NewEnt(Kind.Boost, LaneX[freeLanes[free++]], TopY, new Vector2(0.95f, 1.48f), new Color(1f, 0.9f, 0.1f), skin.boostPad, 1);
             }
-            if (ambDue && free < 4)
+            if (ambDue && free < freeLanes.Count)
             {
                 ambDue = false;
-                NewEnt(Kind.Bubble, LaneX[lanes[free++]], TopY, new Vector2(1.1f, 0.9f), new Color(0.3f, 0.85f, 1f), skin.ambulanceBubble, 1);
+                NewEnt(Kind.Bubble, LaneX[freeLanes[free++]], TopY, new Vector2(1.1f, 0.9f), new Color(0.3f, 0.85f, 1f), skin.ambulanceBubble, 1);
             }
         }
 
@@ -528,17 +619,22 @@ namespace Rating5
         {
             PlayRandomHorn();
             float[] laneOff = { 3.06f, 1.05f, -1.06f, -3.09f }; // pusat 4 lajur horizontal relatif pusat jalan
-            float spd = cfg.crossCarSpeed * SpeedRamp();
+            float spd = cfg.crossCarSpeed;
+            bool hasMoto = skin.motorcycles != null && skin.motorcycles.Length > 0;
             for (int l = 0; l < 4; l++)
             {
                 bool east = l < 2;
                 float x = cfg.crossStartX + Random.Range(0f, 1.5f);
                 for (int k = 0; k < 5; k++)
                 {
-                    Sprite spr = (skin.cars != null && skin.cars.Length > 0) ? skin.cars[Random.Range(0, skin.cars.Length)] : skin.crossCar;
+                    bool isMoto = hasMoto && Random.value < 0.3f;
+                    Sprite spr = isMoto
+                        ? skin.motorcycles[Random.Range(0, skin.motorcycles.Length)]
+                        : ((skin.cars != null && skin.cars.Length > 0) ? skin.cars[Random.Range(0, skin.cars.Length)] : skin.crossCar);
+                    Vector2 size = isMoto ? new Vector2(0.75f, 1.5f) : new Vector2(1.1f, 2.1f);
                     Color col = Color.HSVToRGB(Random.value, 0.6f, Random.Range(0.5f, 0.9f));
-                    var c = NewEnt(Kind.CrossCar, east ? -x : x, y + laneOff[l], new Vector2(1.1f, 2.1f), col, spr, 2);
-                    c.half = new Vector2(2.1f, 1.1f) * 0.45f;
+                    var c = NewEnt(Kind.CrossCar, east ? -x : x, y + laneOff[l], size, col, spr, 2);
+                    c.half = new Vector2(size.y, size.x) * 0.45f;
                     c.vx = east ? spd : -spd;
                     c.t.rotation = Quaternion.Euler(0f, 0f, east ? -90f : 90f);
                     x += 3.0f + Random.Range(0f, 1.2f);
@@ -549,39 +645,42 @@ namespace Rating5
         // ------------------------------------------------------
         void UpdateEntities(float speed, float dt)
         {
-            // mobil tidak bisa mendahului/menumpuk sesama mobil di lajur yang sama
-            const float MinCarGap = 2.5f;
+            // Kendaraan di ruas yang sama (kiri: lajur 0&1, kanan: lajur 2&3) tidak boleh sejajar atau saling menumpuk
             for (int i = 0; i < ents.Count; i++)
             {
                 var a = ents[i];
                 if (a.kind != Kind.Car || a.ghost) continue;
                 Vector3 pa = a.t.position;
+                bool aLeft = pa.x < 0f;
                 for (int j = 0; j < ents.Count; j++)
                 {
                     if (i == j) continue;
                     var b = ents[j];
                     if (b.kind != Kind.Car || b.ghost) continue;
-                    if (Mathf.Abs(pa.x - b.t.position.x) > 0.8f) continue;
+                    bool bLeft = b.t.position.x < 0f;
+                    if (aLeft != bLeft) continue;
 
-                    if (pa.x < 0f)
+                    if (aLeft)
                     {
-                        // jalur kiri (maju ke atas): mobil di belakang (y lebih kecil) samakan kecepatan dengan yang di depan
+                        // ruas kiri (maju ke atas): kendaraan di belakang (y lebih kecil) tidak boleh menyamai/sejajar dengan yang di depan
                         float dy = b.t.position.y - pa.y;
-                        if (dy > 0f && dy <= MinCarGap)
+                        if ((dy > 0f || (Mathf.Approximately(dy, 0f) && i < j)) && dy <= MinSideGap)
                         {
                             a.ownSpeed = Mathf.Min(a.ownSpeed, b.ownSpeed);
-                            pa.y = b.t.position.y - MinCarGap;
+                            if (b.slowT > a.slowT) a.slowT = b.slowT;
+                            pa.y = b.t.position.y - MinSideGap;
                             a.t.position = pa;
                         }
                     }
                     else
                     {
-                        // jalur kanan (lawan arus ke bawah): mobil di belakang (y lebih besar) samakan kecepatan dengan yang di depan
+                        // ruas kanan (lawan arus ke bawah): kendaraan di belakang (y lebih besar) tidak boleh menyamai/sejajar dengan yang di depan
                         float dy = pa.y - b.t.position.y;
-                        if (dy > 0f && dy <= MinCarGap)
+                        if ((dy > 0f || (Mathf.Approximately(dy, 0f) && i < j)) && dy <= MinSideGap)
                         {
                             a.ownSpeed = Mathf.Max(a.ownSpeed, b.ownSpeed);
-                            pa.y = b.t.position.y + MinCarGap;
+                            if (b.slowT > a.slowT) a.slowT = b.slowT;
+                            pa.y = b.t.position.y + MinSideGap;
                             a.t.position = pa;
                         }
                     }
@@ -594,9 +693,19 @@ namespace Rating5
                 var e = ents[i];
                 Vector3 p = e.t.position;
 
-                if (e.kind == Kind.Car) p.y -= (speed - e.ownSpeed) * dt;
+                if (e.slowT > 0f) e.slowT = Mathf.Max(0f, e.slowT - dt);
+                if (state == State.Arriving && (e.kind == Kind.Car || e.kind == Kind.CrossCar))
+                {
+                    // semua kendaraan di jalan langsung mengebut ke depan dan menghilang
+                    p.y += 18f * dt;
+                }
+                else if (e.kind == Kind.Car)
+                {
+                    float carSlowMul = e.slowT > 0f ? Mathf.Lerp(cfg.slowFactor, 1f, 1f - e.slowT / Mathf.Max(0.01f, cfg.slowDuration)) : 1f;
+                    p.y -= (speed - e.ownSpeed * carSlowMul) * dt;
+                }
                 else p.y -= speed * dt;
-                if (e.kind == Kind.CrossCar) p.x += e.vx * dt;
+                if (e.kind == Kind.CrossCar && state != State.Arriving) p.x += e.vx * dt;
 
                 // ambulans: kendaraan di depan minggir ke sisi jalan
                 if (ambTimer > 0f && !e.ghost && p.y > PlayerY - 0.8f && (e.kind == Kind.Car || e.kind == Kind.CrossCar))
@@ -639,62 +748,94 @@ namespace Rating5
                     if (st == 2 && !e.crossSpawned) { e.crossSpawned = true; SpawnCross(p.y); }
                     if (!e.passed && p.y < PlayerY) { e.passed = true; AddViolation(); }
                 }
-                else if (!e.ghost)
+                else if (!e.ghost && state == State.Playing)
                 {
-                    float dx = Mathf.Abs(p.x - playerX), dy = Mathf.Abs(p.y - PlayerY);
-                    float penX = ph.x + e.half.x - dx;
-                    float penY = ph.y + e.half.y - dy;
-                    if (penX > 0f && penY > 0f)
+                    // saat Call Friends aktif: formasi panah 3 baris ojol menyingkirkan kendaraan di jalan seperti Rage
+                    if (callFriendsTimer > 0f && (e.kind == Kind.Car || e.kind == Kind.CrossCar))
                     {
-                        if (e.kind == Kind.Boost)
+                        bool hitFormation = false;
+                        float pdx = Mathf.Abs(p.x - playerX), pdy = Mathf.Abs(p.y - PlayerY);
+                        if (ph.x + e.half.x > pdx && ph.y + e.half.y > pdy) hitFormation = true;
+                        else
                         {
-                            ActivateBoost();
-                            Destroy(e.t.gameObject);
-                            ents.RemoveAt(i);
-                            continue;
+                            Vector2 fh = new Vector2(0.75f, 1.5f) * 0.45f;
+                            for (int f = 0; f < ojolFriends.Count; f++)
+                            {
+                                var fsr = ojolFriends[f];
+                                if (!fsr.gameObject.activeSelf) continue;
+                                Vector3 fp = fsr.transform.position;
+                                if (fh.x + e.half.x > Mathf.Abs(p.x - fp.x) && fh.y + e.half.y > Mathf.Abs(p.y - fp.y))
+                                {
+                                    hitFormation = true;
+                                    break;
+                                }
+                            }
                         }
-                        if (e.kind == Kind.Bubble)
-                        {
-                            ambTimer = cfg.ambulanceDuration;
-                            Destroy(e.t.gameObject);
-                            ents.RemoveAt(i);
-                            continue;
-                        }
-                        if (e.kind == Kind.Rage)
-                        {
-                            rage = Mathf.Min(1f, rage + cfg.ragePerPickup);
-                            if (rage >= 0.999f) rage = 1f;
-                            PlaySfx(collectClip);
-                            Destroy(e.t.gameObject);
-                            ents.RemoveAt(i);
-                            continue;
-                        }
-
-                        // saat Rage + Shield aktif: kebal 1x tabrak, lalu shield langsung pecah
-                        if (rageTimer > 0f)
+                        if (hitFormation)
                         {
                             SpawnChat(e.t, true);
                             MakeGhost(e, p.x >= playerX ? 1 : -1);
-                            rageTimer = 0f;
-                            iframe = 0.6f;
                             PlaySfx(crashClip, 0.7f);
                         }
-                        else if (e.kind == Kind.CrossCar)
+                    }
+                    else
+                    {
+                        float dx = Mathf.Abs(p.x - playerX), dy = Mathf.Abs(p.y - PlayerY);
+                        float penX = ph.x + e.half.x - dx;
+                        float penY = ph.y + e.half.y - dy;
+                        if (penX > 0f && penY > 0f)
                         {
-                            CrashHeadOn("Tertabrak mobil di perempatan lampu merah!");
+                            if (e.kind == Kind.Boost)
+                            {
+                                ActivateBoost();
+                                Destroy(e.t.gameObject);
+                                ents.RemoveAt(i);
+                                continue;
+                            }
+                            if (e.kind == Kind.Bubble)
+                            {
+                                ambTimer = cfg.ambulanceDuration;
+                                Destroy(e.t.gameObject);
+                                ents.RemoveAt(i);
+                                continue;
+                            }
+                            if (e.kind == Kind.Rage)
+                            {
+                                rage = Mathf.Min(1f, rage + cfg.ragePerPickup);
+                                if (rage >= 0.999f) rage = 1f;
+                                PlaySfx(collectClip);
+                                Destroy(e.t.gameObject);
+                                ents.RemoveAt(i);
+                                continue;
+                            }
+
+                            // saat Rage + Shield aktif: kebal 1x tabrak, lalu shield langsung pecah
+                            if (rageTimer > 0f)
+                            {
+                                SpawnChat(e.t, true);
+                                MakeGhost(e, p.x >= playerX ? 1 : -1);
+                                rageTimer = 0f;
+                                iframe = 0.6f;
+                                PlaySfx(crashClip, 0.7f);
+                            }
+                            else if (e.kind == Kind.CrossCar)
+                            {
+                                CrashHeadOn("Tertabrak mobil di perempatan lampu merah!");
+                            }
+                            else if (iframe <= 0f)
+                            {
+                                // tabrakan langsung (dari depan) = kalah, senggol samping = melambat
+                                bool head = penY < penX;
+                                if (head) CrashHeadOn();
+                                else OnHit(e);
+                            }
+                            if (state != State.Playing) return;
                         }
-                        else if (iframe <= 0f)
-                        {
-                            // tabrakan langsung (dari depan) = kalah, senggol samping = melambat
-                            bool head = penY < penX;
-                            if (head) CrashHeadOn();
-                            else OnHit(e);
-                        }
-                        if (state != State.Playing) return;
                     }
                 }
 
                 bool cull = p.y < (e.kind == Kind.Light ? BottomY - groundH * 0.5f - 1f : BottomY - 1f);
+                if (state == State.Arriving && (e.kind == Kind.Car || e.kind == Kind.CrossCar) && p.y > TopY + 2f) cull = true;
                 if (e.kind != Kind.CrossCar && Mathf.Abs(p.x) > 13f) cull = true;
                 if (cull)
                 {
@@ -737,11 +878,86 @@ namespace Rating5
             PlaySfx(boostClip);
         }
 
+        bool CanTriggerCallFriends()
+        {
+            return !callFriendsUsed && cfg.targetDistance > 0f && (distance / cfg.targetDistance) >= cfg.callFriendsMinProgress;
+        }
+
+        void StartCallFriendsQte(string reason)
+        {
+            callFriendsUsed = true;
+            pendingOverReason = reason;
+            state = State.CallFriends;
+            callFriendsQteTimer = Mathf.Max(1f, cfg.callFriendsQteDuration);
+            tugValue = 0.35f;
+            tugShake = 0f;
+            if (motorSrc != null && motorSrc.isPlaying) motorSrc.Pause();
+            if (policeSrc != null && !policeSrc.isPlaying) policeSrc.Play();
+        }
+
+        void UpdateCallFriendsQte(Keyboard kb, float dt)
+        {
+            callFriendsQteTimer = Mathf.Max(0f, callFriendsQteTimer - dt);
+            tugShake = Mathf.Max(0f, tugShake - dt * 6f);
+
+            const float PolicePullPerSec = 0.24f;
+            tugValue -= PolicePullPerSec * dt;
+
+            if (kb != null && kb.spaceKey.wasPressedThisFrame)
+            {
+                tugValue += 0.08f;
+                tugShake = 1f;
+                PlaySfx(clickClip, 0.8f);
+            }
+
+            tugValue = Mathf.Clamp(tugValue, 0.02f, 0.98f);
+
+            if (tugValue >= 0.96f || callFriendsQteTimer <= 0f)
+            {
+                if (tugValue > 0.5f) ActivateCallFriends();
+                else EndGame(pendingOverReason);
+            }
+        }
+
+        void ActivateCallFriends()
+        {
+            state = State.Playing;
+            callFriendsTimer = cfg.callFriendsDuration;
+            police = PoliceState.Far;
+            recoverT = 0f;
+            slowT = 0f;
+            iframe = 1f;
+            if (motorSrc != null) motorSrc.UnPause();
+            PlaySfx(boostClip);
+            PlayRandomHorn();
+
+            // singkirkan kendaraan di sekitar player agar langsung aman saat lanjut
+            for (int i = 0; i < ents.Count; i++)
+            {
+                var e = ents[i];
+                if (!e.ghost && (e.kind == Kind.Car || e.kind == Kind.CrossCar) && Mathf.Abs(e.t.position.y - PlayerY) < 3.5f)
+                {
+                    SpawnChat(e.t, true);
+                    MakeGhost(e, e.t.position.x >= playerX ? 1 : -1);
+                }
+            }
+
+            for (int i = 0; i < ojolFriends.Count; i++)
+            {
+                var fsr = ojolFriends[i];
+                fsr.gameObject.SetActive(true);
+                fsr.enabled = true;
+                float sx = Mathf.Clamp(playerX + OjolArrowOffsets[i].x, -RoadW * 0.5f + 0.4f, RoadW * 0.5f - 0.4f);
+                fsr.transform.position = new Vector3(sx, PlayerY - 4.5f + OjolArrowOffsets[i].y, 0f);
+            }
+        }
+
         void CrashHeadOn(string reason = "Si ojol tertabrak! Motor hancur sebelum sampai rumah sakit...")
         {
             collisions++;
             PlaySfx(crashClip);
             policeSr.transform.position = new Vector3(playerX, PlayerY - 1.6f, 0);
+            if (CanTriggerCallFriends()) { StartCallFriendsQte(reason); return; }
             EndGame(reason);
         }
 
@@ -766,7 +982,11 @@ namespace Rating5
             collisions++;
             PlaySfx(crashClip);
             PlayRandomHorn();
-            if (hitEnt != null) SpawnChat(hitEnt.t, true);
+            if (hitEnt != null)
+            {
+                SpawnChat(hitEnt.t, true);
+                hitEnt.slowT = cfg.slowDuration;
+            }
             AddBumilTolerance(cfg.bumilHitPoints);
             if (state != State.Playing) return;
             iframe = cfg.invincibleTime;
@@ -774,6 +994,7 @@ namespace Rating5
             if (police == PoliceState.Near)
             {
                 policeSr.transform.position = new Vector3(playerX, PlayerY - 1.2f, 0);
+                if (CanTriggerCallFriends()) { StartCallFriendsQte("Si ojol tertabrak dan tertangkap polisi!"); return; }
                 EndGame("Si ojol tertabrak dan tertangkap polisi!");
             }
             else
@@ -827,6 +1048,29 @@ namespace Rating5
                 if (ambSrc != null && ambSrc.isPlaying) ambSrc.Stop();
             }
 
+            // Formasi panah 3 baris para ojol pelindung Mulyono
+            for (int i = 0; i < ojolFriends.Count; i++)
+            {
+                var fsr = ojolFriends[i];
+                if (callFriendsTimer > 0f)
+                {
+                    if (!fsr.gameObject.activeSelf) fsr.gameObject.SetActive(true);
+                    float tx = Mathf.Clamp(playerX + OjolArrowOffsets[i].x, -RoadW * 0.5f + 0.4f, RoadW * 0.5f - 0.4f);
+                    float ty = PlayerY + OjolArrowOffsets[i].y;
+                    fsr.transform.position = Vector3.Lerp(fsr.transform.position, new Vector3(tx, ty, 0f), 12f * dt);
+                    bool warnBlink = callFriendsTimer < 1.5f && Mathf.Sin(Time.time * 24f) > 0f;
+                    fsr.enabled = !warnBlink;
+                }
+                else if (fsr.gameObject.activeSelf)
+                {
+                    fsr.enabled = true;
+                    var fp = fsr.transform.position;
+                    fp.y -= 10f * dt;
+                    fsr.transform.position = fp;
+                    if (fp.y < BottomY - 1f) fsr.gameObject.SetActive(false);
+                }
+            }
+
             if (motorSrc != null && motorSrc.isPlaying)
             {
                 float targetPitch = 1f + 0.2f * Ramp01();
@@ -840,7 +1084,7 @@ namespace Rating5
         {
             smokeCooldown -= dt;
             if (smokeCooldown > 0f) return;
-            bool fiery = boostT > 0f || rageTimer > 0f;
+            bool fiery = boostT > 0f || rageTimer > 0f || callFriendsTimer > 0f;
             smokeCooldown = fiery ? 0.045f : 0.085f;
 
             if (skin.smoke != null && skin.smoke.Length > 0)
@@ -993,6 +1237,8 @@ namespace Rating5
                 skin.ambulance = FindSlice(veh, "ambulance");
             if (skin.cars == null || skin.cars.Length == 0)
                 skin.cars = LoadSlicesPrefix(veh, "vehicle_");
+            if (skin.motorcycles == null || skin.motorcycles.Length == 0)
+                skin.motorcycles = LoadSlicesPrefix(veh, "motorcycle_");
             if (skin.smoke == null || skin.smoke.Length == 0)
                 skin.smoke = LoadSlicesPrefix(veh, "smoke");
             if (skin.nos == null || skin.nos.Length == 0)
@@ -1181,7 +1427,11 @@ namespace Rating5
             Ui.Begin();
             DrawHud();
 
-            if (state == State.Paused)
+            if (state == State.CallFriends)
+            {
+                DrawCallFriendsQte();
+            }
+            else if (state == State.Paused)
             {
                 Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.65f));
                 float cx = Ui.W * 0.5f;
@@ -1232,6 +1482,75 @@ namespace Rating5
 
                 float bw = 86f * 3.0f, bh = 25f * 3.0f;
                 if (Ui.SpriteButton(new Rect(cx - bw * 0.5f, wy + wh - bh - 42f, bw, bh), skin.uiButton, "NEXT", 22, Ui.ArmyGreen, skin.uiFont)) ToEnding();
+            }
+        }
+
+        void DrawCallFriendsQte()
+        {
+            Ui.Fill(new Rect(0, 0, Ui.W, Ui.H), new Color(0, 0, 0, 0.72f));
+            float cx = Ui.W * 0.5f;
+            float ww = 780f, wh = 420f;
+            float wx = cx - ww * 0.5f, wy = (Ui.H - wh) * 0.5f;
+
+            if (skin.uiWindow != null) Ui.Sprite(new Rect(wx, wy, ww, wh), skin.uiWindow);
+            else Ui.Fill(new Rect(wx, wy, ww, wh), new Color(0.85f, 0.85f, 0.8f));
+
+            Ui.Text(new Rect(wx + 32f, wy + 28f, ww - 64f, 44f), "CALL FRIENDS!", 28, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+            Ui.Text(new Rect(wx + 48f, wy + 76f, ww - 96f, 52f),
+                "TEKAN [SPACE] CEPAT\nAGAR TIDAK TERTANGKAP POLISI!",
+                15, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+
+            Color timerCol = callFriendsQteTimer <= 1.5f ? ColRed : Ui.ArmyGreen;
+            Ui.Text(new Rect(wx + 48f, wy + 132f, ww - 96f, 30f),
+                "WAKTU: " + callFriendsQteTimer.ToString("0.0") + "S",
+                17, TextAnchor.MiddleCenter, timerCol, skin.uiFont, false);
+
+            // Bar tarik tambang panjang
+            float shake = tugShake * 3.5f * Mathf.Sin(Time.unscaledTime * 65f);
+            float barW = ww - 120f;
+            float barH = 44f;
+            float barX = cx - barW * 0.5f + shake;
+            float barY = wy + 206f;
+
+            // Label kiri (OJOL) dan kanan (POLISI)
+            Ui.Text(new Rect(barX, barY - 30f, 180f, 26f), "OJOL", 16, TextAnchor.MiddleLeft, new Color(0.1f, 0.55f, 0.18f), skin.uiFont, false);
+            Ui.Text(new Rect(barX + barW - 180f, barY - 30f, 180f, 26f), "POLISI", 16, TextAnchor.MiddleRight, new Color(0.15f, 0.25f, 0.8f), skin.uiFont, false);
+
+            // Bingkai gelap bar
+            Ui.Fill(new Rect(barX - 4f, barY - 4f, barW + 8f, barH + 8f), new Color(0.1f, 0.1f, 0.12f, 1f));
+
+            // Sisi kiri = warna kita (Ojol), sisi kanan = Polisi
+            float splitX = barX + barW * tugValue;
+            Color ojolCol = tugValue > 0.5f ? ColGreen : new Color(0.22f, 0.68f, 0.25f);
+            bool sirenRed = Mathf.Sin(Time.unscaledTime * 14f) > 0f;
+            Color policeCol = sirenRed ? new Color(0.85f, 0.18f, 0.2f) : new Color(0.18f, 0.35f, 0.92f);
+
+            Ui.Fill(new Rect(barX, barY, barW * tugValue, barH), ojolCol);
+            Ui.Fill(new Rect(splitX, barY, barW * (1f - tugValue), barH), policeCol);
+
+            // Penanda batas tarik tambang saat ini
+            Ui.Fill(new Rect(splitX - 3f, barY - 6f, 6f, barH + 12f), ColYellow);
+
+            // Garis tengah (target kemenangan)
+            float midX = barX + barW * 0.5f;
+            Ui.Fill(new Rect(midX - 2.5f, barY - 12f, 5f, barH + 24f), Color.white);
+            Ui.Text(new Rect(midX - 90f, barY + barH + 14f, 180f, 22f), "GARIS TENGAH", 11, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
+
+            bool winning = tugValue > 0.5f;
+            Ui.Text(new Rect(wx + 48f, wy + 292f, ww - 96f, 30f),
+                winning ? "LOLOS! TAHAN TERUS!" : "DORONG LEWATI GARIS TENGAH!",
+                14, TextAnchor.MiddleCenter, winning ? new Color(0.1f, 0.55f, 0.18f) : ColRed, skin.uiFont, false);
+
+            // Prompt tombol SPACE di bawah
+            float pulse = 1f + tugShake * 0.12f;
+            if (skin.uiSpace != null)
+            {
+                float sw = 18f * 6.5f * pulse, sh = 5f * 6.5f * pulse;
+                Ui.Sprite(new Rect(cx - sw * 0.5f, wy + 344f - sh * 0.5f, sw, sh), skin.uiSpace);
+            }
+            else
+            {
+                Ui.Text(new Rect(cx - 140f, wy + 332f, 280f, 34f), "[ SPAM SPACE! ]", 18, TextAnchor.MiddleCenter, Ui.ArmyGreen, skin.uiFont, false);
             }
         }
 
@@ -1351,6 +1670,7 @@ namespace Rating5
 
             float rx = W - 360;
             y = 276;
+            if (callFriendsTimer > 0f) { Ui.Text(new Rect(rx, y, 340, 28), "CALL FRIENDS " + callFriendsTimer.ToString("0.0") + "s", 22, TextAnchor.MiddleRight, ColGreen); y += 30; }
             if (rageTimer > 0f) { Ui.Text(new Rect(rx, y, 340, 28), "RAGE + SHIELD " + rageTimer.ToString("0.0") + "s", 22, TextAnchor.MiddleRight, new Color(1f, 0.55f, 0.1f)); y += 30; }
             if (ambTimer > 0f) { Ui.Text(new Rect(rx, y, 340, 28), "AMBULANS " + ambTimer.ToString("0.0") + "s", 22, TextAnchor.MiddleRight, new Color(0.4f, 0.9f, 1f)); y += 30; }
             if (boostT > 0f) { Ui.Text(new Rect(rx, y, 340, 28), "BOOST " + boostT.ToString("0.0") + "s", 22, TextAnchor.MiddleRight, ColYellow); y += 30; }

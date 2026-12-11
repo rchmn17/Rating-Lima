@@ -691,6 +691,50 @@ TextureImporter:
       indices: 
       edges: []
       weights: []
+    - serializedVersion: 2
+      name: motorcycle_1
+      rect:
+        serializedVersion: 2
+        x: 301
+        y: 157
+        width: 18
+        height: 35
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 87daf7be08e67640ca2ad20e03130899
+      internalID: -751154124
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: motorcycle_2
+      rect:
+        serializedVersion: 2
+        x: 283
+        y: 157
+        width: 18
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 51b528f8b073ea0b0bfdf1d32d06e85a
+      internalID: -1581224920
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     customData: 
     physicsShape: []
@@ -708,6 +752,8 @@ TextureImporter:
       ambulance: -473668853
       buffed_mc: 303713869047055718
       main_character: 1749886725
+      motorcycle_1: -751154124
+      motorcycle_2: -1581224920
       nos1: -829673582
       nos2: -7421843573942125582
       nos3: -6999574236623538112

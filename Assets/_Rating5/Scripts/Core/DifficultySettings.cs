@@ -30,8 +30,8 @@ namespace Rating5
         [TextArea] public string description = "";
 
         [Header("Level")]
-        [Tooltip("Panjang lintasan sampai rumah sakit (unit). Target ~5 menit.")]
-        public float targetDistance = 3350f;
+        [Tooltip("Panjang lintasan sampai rumah sakit (unit). Target ~4 menit pada kecepatan normal, timer kontraksi tetap 5 menit.")]
+        public float targetDistance = 2600f;
         public float baseSpeed = 8f;
 
         [Header("Timer (kontraksi)")]
@@ -89,7 +89,7 @@ namespace Rating5
 
         [Header("Buff")]
         public float boostMultiplier = 1.7f;
-        public float boostDuration = 2f;
+        public float boostDuration = 1f;
         public float ambulanceDuration = 10f;
 
         [Header("Kemunculan Random Boost & Ambulans")]
@@ -109,6 +109,14 @@ namespace Rating5
         public float rageDuration = 6f;
         [Tooltip("Pengali kecepatan saat Rage aktif (1 = tanpa boost)")]
         public float rageSpeedMultiplier = 1f;
+
+        [Header("Call Friends")]
+        [Tooltip("Minimal progress jarak (0.5 = 50%) agar skill Call Friends bisa muncul saat tertabrak")]
+        [Range(0f, 1f)] public float callFriendsMinProgress = 0.5f;
+        [Tooltip("Durasi minigame tarik tambang tekan Space (detik)")]
+        public float callFriendsQteDuration = 5f;
+        [Tooltip("Durasi formasi panah 3 baris ojol (detik)")]
+        public float callFriendsDuration = 10f;
 
         [Header("Toleransi Bumil")]
         [Tooltip("Poin maksimal bar toleransi bumil")]

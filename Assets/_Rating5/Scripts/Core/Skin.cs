@@ -25,6 +25,7 @@ namespace Rating5
         public Sprite police;
         public Sprite ambulance;
         public Sprite[] cars;
+        public Sprite[] motorcycles;
         public Sprite[] smoke;
         public Sprite[] nos;
         public Sprite boostPad;
